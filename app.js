@@ -8,7 +8,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.3';
+  var VERSION = '1.4';
 
   /* résolu relativement au script (pas à la page) : fiable quel que soit le dossier */
   var INJECT_URL = new URL('inject.js',
@@ -176,6 +176,38 @@
     toast('Retouches annulées.');
   }
 
+  /* Réinitialiser : vide le document chargé et retourne à l'écran d'accueil. */
+  function resetDoc() {
+    var ld = frameLD();
+    if ((ld && ld.isDirty() || state.dirty) &&
+        !confirmDialog('Fermer le document ? Les retouches non exportées seront perdues.')) {
+      return;
+    }
+    state.fileHtml = '';
+    state.savedHtml = '';
+    state.renderedHtml = '';
+    state.nom = '';
+    state.dirty = false;
+    state.pageW = 794; state.pageH = 1123;
+    state.formatKnown = false;
+    state.autoFit = true;
+    if (state.advanced) {
+      state.advanced = false;
+      el.btnAdv.setAttribute('aria-pressed', 'false');
+    }
+    el.frame.onload = null;
+    el.frame.removeAttribute('srcdoc');
+    el.frame.style.width = '';
+    el.frame.style.minHeight = '';
+    el.saveDot.hidden = true;
+    el.viewer.hidden = true;
+    el.empty.hidden = false;
+    el.docname.textContent = '\u2014';
+    setZoom(1, false);
+    setStatus('Prêt.');
+    toast('Éditeur réinitialisé.');
+  }
+
   function exportHtml(openTab) {
     var ld = frameLD();
     var out = ld ? ld.serialize() : (state.savedHtml || state.fileHtml);
@@ -287,6 +319,7 @@
     el.btnAdv = $('ed-btn-adv');
 
     $('ed-btn-revert').addEventListener('click', revert);
+    $('ed-btn-reset').addEventListener('click', resetDoc);
     $('ed-btn-export').addEventListener('click', function () { exportHtml(false); });
     $('ed-btn-pdf').addEventListener('click', exportPdf);
     $('ed-btn-tab').addEventListener('click', function () { exportHtml(true); });

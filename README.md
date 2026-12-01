@@ -30,6 +30,8 @@ Ouvrir <https://aplds.github.io/html-canvas-editor/>, puis :
    y compris celles installées sur l'ordinateur : le PDF s'affiche à
    l'identique partout.
 6. **Annuler** : revenir au contenu du dernier export.
+7. **Réinitialiser** : vider le document chargé et revenir à l'écran
+   d'accueil (confirmation si des retouches ne sont pas exportées).
 
 ## Mode avancé (optionnel)
 
