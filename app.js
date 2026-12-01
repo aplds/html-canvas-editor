@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.6';
+  var VERSION = '1.7';
 
   /* résolu relativement au script (pas à la page) : fiable quel que soit le dossier */
   var INJECT_URL = new URL('inject.js',
@@ -85,7 +85,12 @@
       'grouped': 'Groupe créé ✔ (Échap pour en sortir, double-clic pour éditer un élément)',
       'ungrouped': 'Groupe dissous ✔',
       'lock-t': 'Verrouiller / déverrouiller',
-      'group-t': 'Appartient à un groupe'
+      'group-t': 'Appartient à un groupe',
+      'btn-del-t': 'Supprimer l\u2019élément',
+      'ctx-reset': 'Réinitialiser l\u2019élément',
+      'ctx-lock': 'Verrouiller',
+      'ctx-unlock': 'Déverrouiller',
+      'ctx-del': 'Supprimer'
     },
     en: {
       'btn-open': 'Open an HTML file',
@@ -152,7 +157,12 @@
       'grouped': 'Group created ✔ (Esc to leave, double-click to edit one element)',
       'ungrouped': 'Group dissolved ✔',
       'lock-t': 'Lock / unlock',
-      'group-t': 'Belongs to a group'
+      'group-t': 'Belongs to a group',
+      'btn-del-t': 'Delete element',
+      'ctx-reset': 'Reset element',
+      'ctx-lock': 'Lock',
+      'ctx-unlock': 'Unlock',
+      'ctx-del': 'Delete'
     }
   };
   var STR = I18N.fr;
@@ -233,6 +243,7 @@
           state.dirty = false;
           el.saveDot.hidden = true;
           if (state.advanced) { postAdvanced(true); }   /* réactive après rechargement */
+          sendCtxLabels();       /* le menu contextuel suit la langue */
           adaptFormat();         /* le format du fichier s'applique ici */
           updateStatus();
         }).catch(function () { toast(t('inject-missing'), 'err'); });
@@ -243,8 +254,7 @@
     frame.srcdoc = html;
     el.empty.hidden = true;
     el.viewer.hidden = false;
-    el.lib.hidden = false;        /* panneaux visibles dès qu'un document est ouvert */
-    el.tree.hidden = false;
+    updatePanels();               /* panneaux réservés au mode avancé */
     el.btnStore.disabled = true;
     el.btnGroup.hidden = true;
     el.btnUngroup.hidden = true;
@@ -263,6 +273,20 @@
     try { el.frame.contentWindow.postMessage(msg, '*'); } catch (e) { /* silencieux */ }
   }
   function postAdvanced(on) { postToDoc({ kind: 'set-advanced', on: !!on }); }
+
+  /* les panneaux d'outils (éléments, structure) sont réservés au mode avancé */
+  function updatePanels() {
+    var show = state.advanced && !!state.renderedHtml;
+    el.lib.hidden = !show;
+    el.tree.hidden = !show;
+  }
+  /* libellés du menu contextuel du document rendu (traduits côté page) */
+  function sendCtxLabels() {
+    postToDoc({ kind: 'set-ctx-labels', labels: {
+      reset: t('ctx-reset'), lock: t('ctx-lock'),
+      unlock: t('ctx-unlock'), del: t('ctx-del')
+    } });
+  }
 
   /* ---------- format de page ---------- */
 
@@ -349,8 +373,7 @@
     el.saveDot.hidden = true;
     el.viewer.hidden = true;
     el.empty.hidden = false;
-    el.lib.hidden = true;         /* les panneaux suivent le document */
-    el.tree.hidden = true;
+    updatePanels();               /* plus de document : panneaux cachés */
     el.docname.textContent = '\u2014';
     setZoom(1, false);
     setStatus(t('ready'));
@@ -446,12 +469,17 @@
     setZoom(w / state.pageW, false);
   }
 
-  /* mode avancé : déverrouille la géométrie dans le rendu */
+  /* mode avancé : déverrouille la géométrie et affiche les panneaux d'outils */
   function toggleAdvanced() {
     state.advanced = !state.advanced;
     el.btnAdv.setAttribute('aria-pressed', state.advanced ? 'true' : 'false');
     postAdvanced(state.advanced);
-    if (state.advanced) { toast(t('adv-hint')); }
+    updatePanels();
+    if (state.advanced) {
+      toast(t('adv-hint'));
+      postToDoc({ kind: 'tree-request' });
+      sendCtxLabels();
+    }
     updateStatus();
   }
 
@@ -547,15 +575,61 @@
         ev.stopPropagation();
         postToDoc({ kind: 'toggle-lock', index: i });
       });
+      var dl = document.createElement('button');
+      dl.className = 'ed-tree-lock';
+      dl.textContent = '\uD83D\uDDD1';
+      dl.title = t('btn-del-t');
+      dl.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        postToDoc({ kind: 'delete-node', index: i });
+      });
       row.addEventListener('click', function () {
         postToDoc({ kind: 'select-node', index: i });
       });
-      row.appendChild(gl); row.appendChild(lab); row.appendChild(lk);
+      row.addEventListener('contextmenu', function (ev) {
+        ev.preventDefault();
+        postToDoc({ kind: 'select-node', index: i });
+        showTreeCtx(i, ev.clientX, ev.clientY);
+      });
+      row.appendChild(gl); row.appendChild(lab); row.appendChild(lk); row.appendChild(dl);
       list.appendChild(row);
     });
     /* suivre la sélection : la ligne active reste visible */
     var on = list.querySelector('.ed-tree-on');
     if (on && on.scrollIntoView) { try { on.scrollIntoView({ block: 'nearest' }); } catch (e) { /* repli */ } }
+  }
+
+  /* menu contextuel du panneau Structure (clic droit sur une ligne) */
+  var ctxEl = null;
+  function closeTreeCtx() {
+    if (ctxEl && ctxEl.isConnected) { ctxEl.remove(); }
+    ctxEl = null;
+  }
+  function showTreeCtx(index, x, y) {
+    closeTreeCtx();
+    var n = lastTreeNodes[index];
+    if (!n) { return; }
+    var m = document.createElement('div');
+    m.id = 'ed-ctxmenu';
+    var items = [
+      { label: t('ctx-reset'), fn: function () { postToDoc({ kind: 'reset-node', index: index }); } },
+      { label: n.locked ? t('ctx-unlock') : t('ctx-lock'),
+        fn: function () { postToDoc({ kind: 'toggle-lock', index: index }); } },
+      { label: t('ctx-del'), fn: function () { postToDoc({ kind: 'delete-node', index: index }); }, danger: true }
+    ];
+    items.forEach(function (it) {
+      var b = document.createElement('div');
+      b.className = 'ed-ctx-item' + (it.danger ? ' ed-ctx-danger' : '');
+      b.textContent = it.label;
+      b.addEventListener('click', function () { closeTreeCtx(); it.fn(); });
+      m.appendChild(b);
+    });
+    document.body.appendChild(m);
+    /* rester dans la fenêtre */
+    var r = m.getBoundingClientRect();
+    m.style.left = Math.min(x, window.innerWidth - r.width - 8) + 'px';
+    m.style.top = Math.min(y, window.innerHeight - r.height - 8) + 'px';
+    ctxEl = m;
   }
 
   /* ---------- langue / thème ---------- */
@@ -575,7 +649,10 @@
     el.btnLang.textContent = state.lang.toUpperCase();
     applyStatic();
     renderLib();                  /* boutons dynamiques de la bibliothèque */
-    if (state.renderedHtml) { updateStatus(); } else { setStatus(t('ready')); }
+    if (state.renderedHtml) {
+      sendCtxLabels();            /* le menu contextuel suit la langue */
+      updateStatus();
+    } else { setStatus(t('ready')); }
     store('ed-lang', state.lang);
   }
   function setTheme(dark) {
@@ -615,6 +692,10 @@
     });
     el.btnGroup.addEventListener('click', function () { postToDoc({ kind: 'group' }); });
     el.btnUngroup.addEventListener('click', function () { postToDoc({ kind: 'ungroup' }); });
+    /* fermer le menu contextuel dès qu'on clique ailleurs */
+    document.addEventListener('mousedown', function (e) {
+      if (ctxEl && !(e.target && e.target.closest && e.target.closest('#ed-ctxmenu'))) { closeTreeCtx(); }
+    });
     window.addEventListener('resize', fitZoom);
 
     /* Ctrl+S : export HTML ; Ctrl+P : export PDF (depuis la page) */

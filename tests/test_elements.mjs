@@ -77,4 +77,28 @@ assert.ok(ser.indexOf('data-ed-idx') === -1, 'sortie propre');
 assert.ok(ser.indexOf('ed-adv-box') === -1, 'cadres retirés');
 assert.ok(ser.indexOf('translate(5px,7px)') !== -1, 'déplacements conservés');
 
-console.log('OK — 6 groupes de tests éléments passés.');
+/* 7. réinitialisation d'élément : géométrie inline retirée */
+LD.advanced.select(carte);
+LD.advanced.reset(carte);        /* part d'une géométrie propre (déplacements du groupe 2) */
+LD.advanced.moveBy(carte, 30, 0);
+LD.advanced.resize(carte, 500, 300);
+assert.ok(/translate\(30px,0px\)/.test(carte.style.transform), 'déplacement posé');
+assert.equal(carte.style.width, '500px', 'taille posée');
+assert.equal(LD.advanced.reset(carte), true, 'réinitialisation faite');
+assert.equal(carte.style.transform, '', 'transform réinitialisé');
+assert.ok(!carte.style.width, 'taille réinitialisée');
+
+/* 8. menu contextuel au clic droit : trois entrées, fermeture au clic */
+LD.advanced.select(h1);
+h1.dispatchEvent(new w.Event('contextmenu', { bubbles: true, cancelable: true }));
+assert.ok(doc.querySelector('.ed-ctx'), 'menu affiché');
+assert.equal(doc.querySelectorAll('.ed-ctx-item').length, 3, 'trois entrées (réinitialiser, verrouiller, supprimer)');
+doc.body.dispatchEvent(new w.MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 }));
+assert.ok(!doc.querySelector('.ed-ctx'), 'menu fermé au clic ailleurs');
+
+/* 9. suppression dirigée via l'API du menu */
+const avant = doc.querySelectorAll('.carte').length;
+LD.advanced.remove(doc.querySelector('.copie'));
+assert.ok(!doc.querySelector('.copie'), 'copie supprimée');
+
+console.log('OK — 9 groupes de tests éléments passés.');

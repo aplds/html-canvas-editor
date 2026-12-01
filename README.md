@@ -65,6 +65,8 @@ responsabilité.
 
 ### Panneau Éléments (gauche) et Structure (droite)
 
+Visible uniquement en mode avancé.
+
 - **Éléments** : bibliothèque personnelle, vide au départ. Sélectionnez
   un élément du document (mode avancé) puis « Stocker la sélection » ;
   chaque élément stocké peut être réinséré comme copie dans n'importe quel
@@ -73,8 +75,13 @@ responsabilité.
 - **Structure** : arbre du document ouvert. Cliquer une ligne sélectionne
   l'élément dans la page (et l'y fait défiler) ; l'élément sélectionné
   dans la page apparaît en surbrillance dans l'arbre ; le cadenas
-  verrouille un élément (non sélectionnable, non éditable) ; le badge
-  **G** signale l'appartenance à un groupe.
+  verrouille un élément (non sélectionnable, non éditable) ; la corbeille
+  ou **Suppr** supprime l'élément sélectionné ; le badge **G** signale
+  l'appartenance à un groupe.
+- **Clic droit** (dans la page ou sur une ligne de l'arbre) : menu
+  contextuel — **Réinitialiser l'élément** (retire la géométrie inline
+  posée par l'éditeur : déplacement, taille), **Verrouiller /
+  Déverrouiller**, **Supprimer**.
 
 ## Caractéristiques
 

@@ -210,7 +210,13 @@
         'pointer-events:auto;cursor:nwse-resize}' +
       '.ed-adv-dragging{user-select:none;-webkit-user-select:none;cursor:grabbing}' +
       '.ed-band{position:absolute;border:1px solid #0d6efd;background:rgba(13,110,253,.10);' +
-        'pointer-events:none;z-index:2147483645}';
+        'pointer-events:none;z-index:2147483645}' +
+      '.ed-ctx{position:absolute;z-index:2147483647;background:#fff;color:#282929;' +
+        'border:1px solid #c8ccd4;border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.25);' +
+        'min-width:180px;padding:4px;font:12px/1.4 system-ui,\u0022Segoe UI\u0022,sans-serif}' +
+      '.ed-ctx-item{padding:7px 10px;border-radius:5px;cursor:pointer;white-space:nowrap}' +
+      '.ed-ctx-item:hover{background:#eef1f5}' +
+      '.ed-ctx-danger{color:#c92a2a}';
     document.head.appendChild(advStyle);
   }
 
@@ -271,6 +277,8 @@
   }
   function advResize(el, w, h) {
     if (!el) { return; }
+    var st = advStateOf(el);
+    if (!st.resized) { st.resized = true; st.ow = el.style.width || ''; st.oh = el.style.height || ''; }
     el.style.width = Math.max(8, Math.round(w)) + 'px';
     el.style.height = Math.max(8, Math.round(h)) + 'px';
     advDirty = true;
@@ -286,6 +294,32 @@
     }
     el.parentNode.removeChild(el);
     advDirty = true;
+  }
+
+  /* Réinitialiser un élément : retire la géométrie inline posée par
+     l'éditeur (déplacement, taille) et rend les valeurs d'origine. */
+  function resetElement(el) {
+    if (!el) { return false; }
+    var st = advMap.get(el);
+    if (!st) { return false; }
+    if (st.orig) { el.style.transform = st.orig; } else { el.style.removeProperty('transform'); }
+    st.tx = 0; st.ty = 0;
+    if (st.resized) {
+      if (st.ow) { el.style.width = st.ow; } else { el.style.removeProperty('width'); }
+      if (st.oh) { el.style.height = st.oh; } else { el.style.removeProperty('height'); }
+    }
+    advDirty = true;
+    updateBoxes();
+    notify('input');
+    return true;
+  }
+  /* suppression dirigée (menu contextuel, arbre) */
+  function deleteEl(el) {
+    if (!el || isLocked(el)) { return; }
+    advSelArr = advSelArr.filter(function (x) { return x !== el && !el.contains(x); });
+    advRemove(el);
+    updateBoxes();
+    notify('input');
   }
 
   /* cadres de sélection : un par élément, poignée sur le primaire seul */
@@ -544,8 +578,67 @@
     return { x: Math.min(sx, sx + dx), y: Math.min(sy, sy + dy), w: Math.abs(dx), h: Math.abs(dy) };
   }
 
+  /* ---------- menu contextuel (clic droit) ---------- */
+
+  var ctxLabels = { reset: 'Réinitialiser l\u2019élément', lock: 'Verrouiller', unlock: 'Déverrouiller', del: 'Supprimer' };
+  var ctxMenu = null;
+  function closeCtx() {
+    if (ctxMenu && ctxMenu.isConnected) { ctxMenu.remove(); }
+    ctxMenu = null;
+  }
+  function showCtx(x, y, target) {
+    closeCtx();
+    var m = document.createElement('div');
+    m.setAttribute('data-ed-injected', '1');
+    m.className = 'ed-ctx';
+    var items = [
+      { label: ctxLabels.reset, fn: function () { resetElement(target); } },
+      { label: lockedSet.has(target) ? ctxLabels.unlock : ctxLabels.lock, fn: function () { toggleLockEl(target); } },
+      { label: ctxLabels.del, fn: function () { deleteEl(target); }, danger: true }
+    ];
+    items.forEach(function (it) {
+      var b = document.createElement('div');
+      b.setAttribute('data-ed-injected', '1');
+      b.className = 'ed-ctx-item' + (it.danger ? ' ed-ctx-danger' : '');
+      b.textContent = it.label;
+      b.addEventListener('mousedown', function (ev) { ev.preventDefault(); ev.stopPropagation(); });
+      b.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        closeCtx();
+        it.fn();
+      });
+      m.appendChild(b);
+    });
+    document.body.appendChild(m);
+    var px = window.scrollX || 0, py = window.scrollY || 0;
+    m.style.left = (x + px) + 'px';
+    m.style.top = (y + py) + 'px';
+    ctxMenu = m;
+  }
+
+  document.addEventListener('contextmenu', function (e) {
+    if (!advOn) { return; }              /* menu navigateur en mode texte seul */
+    if (e.target && e.target.closest && e.target.closest('[data-ed-injected]')) {
+      e.preventDefault();
+      closeCtx();
+      return;
+    }
+    var t = e.target;
+    if (!t || t === document.body || t === document.documentElement) { closeCtx(); return; }
+    e.preventDefault();
+    if (isLocked(t)) { advSelArr = []; escGroup = null; updateBoxes(); return; }
+    advSelArr = [t];
+    escGroup = null;
+    updateBoxes();
+    showCtx(e.clientX, e.clientY, t);
+  }, true);
+  document.addEventListener('mousedown', function (e) {
+    if (ctxMenu && !(e.target && e.target.closest && e.target.closest('.ed-ctx'))) { closeCtx(); }
+  }, true);
+
   document.addEventListener('mousedown', function (e) {
     if (!advOn) { return; }
+    if (e.button !== 0) { return; }     /* clic droit : réservé au menu */
     /* poignée : redimensionnement (sélection simple uniquement) */
     if (e.target && e.target.closest && e.target.closest('.ed-adv-handle') && advSelArr.length === 1) {
       e.preventDefault();
@@ -697,6 +790,15 @@
         catch (err) { try { el.scrollIntoView(); } catch (e2) { /* jsdom */ } }
       }
     }
+    else if (m.kind === 'delete-node') { deleteEl(treeEls[m.index]); }
+    else if (m.kind === 'reset-node') { resetElement(treeEls[m.index]); }
+    else if (m.kind === 'set-ctx-labels') {
+      if (m.labels) {
+        ['reset', 'lock', 'unlock', 'del'].forEach(function (k) {
+          if (m.labels[k]) { ctxLabels[k] = m.labels[k]; }
+        });
+      }
+    }
     else if (m.kind === 'store-selection') {
       var p = primarySel();
       notify('element-snapshot', { html: p ? snapshotEl(p) : null, label: p ? nodeLabel(p) : '' });
@@ -732,6 +834,7 @@
       }
       if (e.key === 'Escape') {
         e.preventDefault();
+        closeCtx();
         if (escGroup && escGroup.length) {
           advSelArr = escGroup.filter(function (x) { return x.isConnected && !isLocked(x); });
         } else {
@@ -857,6 +960,7 @@
       moveAll: advMoveAll,
       resize: advResize,
       remove: advRemove,
+      reset: resetElement,
       dirty: function () { return advDirty; },
       group: makeGroup,
       ungroup: ungroup,

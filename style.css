@@ -104,6 +104,18 @@ body {
   border: 0; background: none; cursor: pointer;
   font-size: 11px; padding: 0 2px; line-height: 1;
 }
+
+/* ---- menu contextuel (panneau Structure) ---- */
+#ed-ctxmenu {
+  position: fixed; z-index: 70;
+  background: var(--panel); border: 1px solid var(--line);
+  border-radius: 8px; box-shadow: 0 6px 24px rgba(0,0,0,.22);
+  min-width: 175px; padding: 4px;
+}
+#ed-ctxmenu .ed-ctx-item { padding: 7px 10px; font-size: 12px; border-radius: 5px; cursor: pointer; white-space: nowrap; }
+#ed-ctxmenu .ed-ctx-item:hover { background: #eef1f5; }
+#ed-ctxmenu .ed-ctx-danger { color: #c92a37; }
+body.ed-dark #ed-ctxmenu .ed-ctx-item:hover { background: #2e3136; }
 #ed-empty h2 { color: var(--ink); margin: 0 0 6px; font-size: 16px; }
 #ed-empty p { margin: 4px 0; max-width: 480px; }
 #ed-empty code { background: #eef1f5; padding: 1px 5px; border-radius: 4px; }
