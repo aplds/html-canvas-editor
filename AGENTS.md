@@ -1,0 +1,40 @@
+# AGENTS.md — html-canvas-editor
+
+Éditeur standalone de fichiers HTML et de Canvas Vibe (page GitHub Pages,
+aucun backend).
+
+## Règles du dépôt
+
+- **Neutralité stricte** : aucune référence à une personne, une
+  organisation, une institution ou un client, dans le code, les textes de
+  l'interface, les commits, le README ou l'exemple. L'outil se présente
+  comme un éditeur de fichiers HTML générique.
+- **Aucune donnée** : le site n'envoie rien et ne stocke rien ; le dépôt ne
+  contient que du code, l'exemple intégré et les tests.
+- **Mode texte seul** : l'édition se limite aux textes, par conception ;
+  ne pas ajouter d'édition de structure ou de style.
+- **Formats adaptatifs** : tout changement d'affichage doit respecter la
+  détection de format (`inject.js` : `parsePageSize` / `pageFormat`).
+
+## Conventions
+
+- Identité git : aplds / aplds@users.noreply.github.com.
+- Commits : messages en français, **sans accents** (écrire via un fichier
+  message, p. ex. `git commit -F .git/MSG.txt`).
+- Avant tout commit : `node --check` sur les fichiers JS modifiés et
+  `npm test` au vert.
+- Tests : jsdom (`npm test`) ; pas de dépendance à un service externe.
+
+## Structure
+
+- `index.html`, `style.css`, `app.js` : l'éditeur (ouvrir, rendre,
+  exporter, zoom, toasts).
+- `inject.js` : script injecté dans l'iframe (zones éditables, relais
+  clavier vers le parent, détection de format, sérialisation propre).
+- `demo/sample.html` : exemple intégré, volontairement neutre.
+- `tests/` : tests jsdom, sans accès réseau.
+
+## Publication
+
+GitHub Pages, branche `main`, dossier racine. Après push, attendre ~2 min
+(cache 10 min max), vérifier `https://aplds.github.io/html-canvas-editor/`.

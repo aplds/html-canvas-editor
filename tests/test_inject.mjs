@@ -1,0 +1,65 @@
+/* tests/test_inject.mjs — logique d'édition inject.js (jsdom). */
+import { readFileSync } from 'node:fs';
+import assert from 'node:assert/strict';
+import { JSDOM } from 'jsdom';
+
+const injectSrc = readFileSync('inject.js', 'utf8');
+const sample = readFileSync('demo/sample.html', 'utf8');
+
+function charge(html) {
+  const dom = new JSDOM(html, { runScripts: 'outside-only' });
+  dom.window.eval(injectSrc);
+  return dom;
+}
+function outer(html) {
+  const dom = new JSDOM(html);
+  return dom.window.document.documentElement.outerHTML;
+}
+
+/* 1. marquage */
+const dom = charge(sample);
+const w = dom.window, doc = w.document;
+const zones = [...doc.querySelectorAll('[data-ed-idx]')];
+assert.ok(zones.length >= 10, 'au moins 10 zones attendues, got ' + zones.length);
+assert.ok(doc.querySelector('h1').hasAttribute('data-ed-idx'), 'le titre doit être une zone');
+assert.ok(doc.querySelector('.carte p').hasAttribute('data-ed-idx'), 'le texte des cartes doit être éditable');
+assert.ok(!doc.querySelector('.carte').hasAttribute('data-ed-idx'), "un conteneur de blocs n'est pas une zone");
+assert.ok(!doc.querySelector('footer').hasAttribute('data-ed-idx'), 'la mention de pied de page est verrouillée');
+assert.ok(doc.querySelectorAll('source, script').length === 0, 'rien injecté dans le HTML de base');
+
+/* 2. état initial */
+assert.equal(w.LD.isDirty(), false, 'pas sale au départ');
+assert.equal(w.LD.drift(), false, 'pas de dérive au départ');
+
+/* 3. édition simulée */
+const h1 = doc.querySelector('h1');
+h1.textContent = h1.textContent.replace('trois', 'quatre');
+assert.equal(w.LD.isDirty(), true, 'sale après édition');
+assert.equal(w.LD.edited(), 1, 'une zone modifiée');
+assert.equal(w.LD.drift(), false, 'une édition de texte ne crée pas de dérive');
+
+/* 4. sérialisation propre */
+const ser = w.LD.serialize();
+assert.ok(!ser.includes('data-ed-idx'), 'pas de data-ed-idx dans la sortie');
+assert.ok(!ser.includes('ed-zone'), 'pas de ed-zone dans la sortie');
+assert.ok(!ser.includes('contenteditable'), 'pas de contenteditable dans la sortie');
+assert.ok(!ser.includes('ed-inject'), 'pas de marqueur injecté dans la sortie');
+assert.ok(ser.includes('quatre'), 'la modification est conservée');
+
+/* sans édition, la sérialisation reconstitue le document */
+const domVierge = charge(sample);
+const serVierge = domVierge.window.LD.serialize();
+assert.equal(outer(serVierge), outer(sample), 'sans édition, la sérialisation reconstitue le document');
+
+/* 5. dérive structurelle détectée */
+const p = doc.querySelector('.carte p');
+p.appendChild(doc.createElement('br'));
+assert.equal(w.LD.drift(), true, 'un élément ajouté doit être détecté');
+
+/* 6. verrouillage manuel data-ed-noedit */
+const avecLock = sample.replace('class="retenir"', 'class="retenir" data-ed-noedit');
+const dom2 = charge(avecLock);
+assert.ok(!dom2.window.document.querySelector('.retenir h2').hasAttribute('data-ed-idx'),
+  'data-ed-noedit verrouille le sous-arbre');
+
+console.log('OK — 6 groupes de tests passés (' + zones.length + ' zones détectées).');

@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Exemple de démonstration — fiche procédure</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { font-family: Arial, Helvetica, sans-serif; color: #282929; background: #eef1f4; }
+  .page {
+    width: 210mm; min-height: 297mm; margin: 10px auto; padding: 14mm;
+    background: #fff; display: flex; flex-direction: column;
+    box-shadow: 0 2px 12px rgba(0,0,0,.2);
+  }
+  @page { size: A4; margin: 0; }
+  @media print {
+    body { background: #fff; }
+    .page { margin: 0; box-shadow: none; }
+  }
+  header { display: flex; justify-content: space-between; align-items: flex-start;
+    border-bottom: 3px solid #0d6efd; padding-bottom: 6mm; }
+  .logo { font-weight: bold; font-size: 14px; color: #0d6efd; letter-spacing: 1px; }
+  .logo small { display: block; color: #6b7280; font-weight: normal; letter-spacing: 0;
+    font-size: 10px; margin-top: 2px; }
+  h1 { font-size: 21px; line-height: 1.25; margin-top: 8mm; }
+  .sous-titre { color: #6b7280; font-size: 12px; margin: 2mm 0 6mm; }
+  .grille { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; }
+  .carte { border: 1px solid #d9dde3; border-left: 4px solid #0d6efd;
+    border-radius: 6px; padding: 4mm; }
+  .carte h2 { font-size: 12px; color: #0d6efd; margin-bottom: 2mm; }
+  .carte p { font-size: 11px; line-height: 1.5; }
+  .retenir { margin-top: 6mm; background: #e7f5ee; border: 1px solid #b7e0cc;
+    border-radius: 6px; padding: 4mm; }
+  .retenir h2 { font-size: 12px; color: #16794c; margin-bottom: 2mm; }
+  .retenir p { font-size: 11px; line-height: 1.5; }
+  .sources { margin-top: 6mm; font-size: 9.5px; color: #6b7280; }
+  .sources h2 { font-size: 10px; color: #282929; margin-bottom: 1mm; }
+  .sources li { margin: 0 0 1mm 4mm; line-height: 1.4; }
+  footer { margin-top: auto; border-top: 1px solid #d9dde3; padding-top: 3mm;
+    font-size: 8.5px; color: #6b7280; text-align: center; }
+  .corps { flex: 1; }
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <div class="logo">DIRECTION DES EXEMPLES<small>Service des démonstrations</small></div>
+    <div style="font-size:10px;color:#6b7280">Fiche pratique — démo</div>
+  </header>
+  <div class="corps">
+    <h1>Comment tester l'éditeur en trois gestes simples&nbsp;?</h1>
+    <p class="sous-titre">Fiche de démonstration — aucun contenu institutionnel, uniquement pour essayer le mode texte seul.</p>
+    <div class="grille">
+      <div class="carte">
+        <h2>1. Cliquer dans le texte</h2>
+        <p>Cliquez sur ce paragraphe : une bordure bleue signale la zone éditable.
+        Changez un mot, une date, un nom. La mise en page ne bouge pas.</p>
+      </div>
+      <div class="carte">
+        <h2>2. Coller proprement</h2>
+        <p>Le collage est converti en texte brut : aucune mise en forme parasite
+        ne peut entrer dans le document.</p>
+      </div>
+      <div class="carte">
+        <h2>3. Enregistrer</h2>
+        <p>Le bouton « Enregistrer » écrit le document modifié dans la ligne
+        sélectionnée du document Grist.</p>
+      </div>
+      <div class="carte">
+        <h2>Et si on se trompe&nbsp;?</h2>
+        <p>« Annuler » revient au dernier état enregistré, « Version précédente »
+        restaure l'état antérieur conservé dans le document.</p>
+      </div>
+    </div>
+    <div class="retenir">
+      <h2>À retenir</h2>
+      <p>Seuls les mots changent. Blocs, couleurs, images, liens et la mention de
+      pied de page sont verrouillés : impossible de casser la charte.</p>
+    </div>
+    <div class="sources">
+      <h2>Sources</h2>
+      <ul>
+        <li>Documentation Grist « Widget de page : Personnalisé » — support.getgrist.com/widget-custom</li>
+        <li>Dépôt du widget — page d'accueil du projet</li>
+      </ul>
+    </div>
+  </div>
+  <footer>Document à vocation informationnelle — exemple de démonstration, sans valeur juridique.</footer>
+</div>
+</body>
+</html>
