@@ -16,24 +16,27 @@
       <strong>Canvas - Editeur HTML</strong>
       <span id="ed-docname">&mdash;</span>
     </div>
-    <span id="ed-save-dot" hidden title="Retouches non exportées">&bull;</span>
+    <span id="ed-save-dot" hidden data-i18n-title="save-dot-t" title="Retouches non export&eacute;es">&bull;</span>
   </div>
   <div id="ed-actions">
-    <label class="ed-btn ed-primary" for="ed-file">Ouvrir un HTML</label>
+    <label class="ed-btn ed-primary" for="ed-file" data-i18n="btn-open">Ouvrir un HTML</label>
     <input type="file" id="ed-file" accept=".html,.htm,text/html" hidden>
-    <button class="ed-btn" id="ed-btn-revert" title="Abandonner toutes les retouches (Ctrl+Z / Ctrl+Y annulent mot à mot dans une zone)">Annuler</button>
-    <button class="ed-btn" id="ed-btn-reset" title="Vider le document chargé et revenir à l'écran d'accueil">Réinitialiser</button>
+    <button class="ed-btn" id="ed-btn-revert" data-i18n="btn-revert" data-i18n-title="btn-revert-t" title="Abandonner toutes les retouches (Ctrl+Z / Ctrl+Y annulent mot &agrave; mot dans une zone)">Annuler</button>
+    <button class="ed-btn" id="ed-btn-reset" data-i18n="btn-reset" data-i18n-title="btn-reset-t" title="Vider le document charg&eacute; et revenir &agrave; l'&eacute;cran d'accueil">R&eacute;initialiser</button>
     <span class="ed-sep"></span>
-    <button class="ed-btn ed-primary" id="ed-btn-export" title="Télécharger le .html (Ctrl+S)">Exporter</button>
-    <button class="ed-btn" id="ed-btn-pdf" title="Exporter en PDF (Ctrl+P) : ouvre la boîte d'impression, choisir « Enregistrer au format PDF ». Le format du fichier est respecté et les polices utilisées (même installées sur l'ordinateur) sont embarquées dans le PDF.">Exporter PDF</button>
-    <button class="ed-btn" id="ed-btn-tab" title="Ouvrir le rendu dans un onglet (impression : Ctrl+P, marges aucune, arrière-plans activés)">Ouvrir</button>
+    <button class="ed-btn ed-primary" id="ed-btn-export" data-i18n="btn-export" data-i18n-title="btn-export-t" title="T&eacute;l&eacute;charger le .html (Ctrl+S)">Exporter</button>
+    <button class="ed-btn" id="ed-btn-pdf" data-i18n="btn-pdf" data-i18n-title="btn-pdf-t" title="Exporter en PDF (Ctrl+P) : ouvre la bo&icirc;te d'impression, choisir &laquo; Enregistrer au format PDF &raquo;. Le format du fichier est respect&eacute; et les polices utilis&eacute;es (m&ecirc;me install&eacute;es sur l'ordinateur) sont embarqu&eacute;es dans le PDF.">Exporter PDF</button>
+    <button class="ed-btn" id="ed-btn-tab" data-i18n="btn-tab" data-i18n-title="btn-tab-t" title="Ouvrir le rendu dans un onglet (impression : Ctrl+P, marges aucune, arri&egrave;re-plans activ&eacute;s)">Ouvrir</button>
     <span class="ed-sep"></span>
-    <button class="ed-btn ed-zoom" id="ed-zoom-out" title="Réduire">&minus;</button>
+    <button class="ed-btn ed-zoom" id="ed-zoom-out" data-i18n-title="btn-zoom-out-t" title="R&eacute;duire">&minus;</button>
     <span id="ed-zoom-label">100%</span>
-    <button class="ed-btn ed-zoom" id="ed-zoom-in" title="Agrandir">+</button>
-    <button class="ed-btn ed-zoom" id="ed-zoom-fit" title="Ajuster le zoom à la largeur de la fenêtre">↔</button>
+    <button class="ed-btn ed-zoom" id="ed-zoom-in" data-i18n-title="btn-zoom-in-t" title="Agrandir">+</button>
+    <button class="ed-btn ed-zoom" id="ed-zoom-fit" data-i18n-title="btn-zoom-fit-t" title="Ajuster le zoom &agrave; la largeur de la fen&ecirc;tre">&harr;</button>
     <span class="ed-sep"></span>
-    <button class="ed-btn" id="ed-btn-adv" aria-pressed="false" title="Mode avancé optionnel : sélectionner, déplacer, redimensionner ou retirer des éléments. Double-clic pour éditer un texte, Échap pour désélectionner. Le mode texte seul reste le mode par défaut.">Avancé</button>
+    <button class="ed-btn" id="ed-btn-adv" aria-pressed="false" data-i18n="btn-adv" data-i18n-title="btn-adv-t" title="Mode avanc&eacute; optionnel : s&eacute;lectionner, d&eacute;placer, redimensionner ou retirer des &eacute;l&eacute;ments. Double-clic pour &eacute;diter un texte, &Eacute;chap pour d&eacute;s&eacute;lectionner. Le mode texte seul reste le mode par d&eacute;faut.">Avanc&eacute;</button>
+    <span class="ed-sep"></span>
+    <button class="ed-btn ed-zoom" id="ed-btn-dark" data-i18n-title="btn-dark-t" title="Basculer le mode sombre">&#127769;</button>
+    <button class="ed-btn ed-zoom" id="ed-btn-lang" data-i18n-title="btn-lang-t" title="Changer la langue de l'interface (FR/EN)">FR</button>
   </div>
 </header>
 
@@ -41,21 +44,21 @@
   <div id="ed-empty">
     <div>
       <h2>Canvas - Editeur HTML</h2>
-      <p>Ouvrez (ou glissez-déposez) un fichier <code>.html</code> autonome&nbsp;:
+      <p data-i18n="empty-1">Ouvrez (ou glissez-d&eacute;posez) un fichier <code>.html</code> autonome&nbsp;:
          document mis en page, gabarit, ou fichier HTML issu d'un Canvas Vibe.</p>
-      <p>Vous retouchez les mots directement dans le rendu&nbsp;; la structure,
-         la mise en page et la charte restent verrouillées.</p>
-      <p><button class="ed-btn ed-primary" id="ed-btn-demo">Essayer avec l'exemple</button></p>
-      <p class="ed-muted">Le format du fichier est respecté&nbsp;: A4 portrait ou paysage, 16:9,
+      <p data-i18n="empty-2">Vous retouchez les mots directement dans le rendu&nbsp;; la structure,
+         la mise en page et la charte restent verrouill&eacute;es.</p>
+      <p><button class="ed-btn ed-primary" id="ed-btn-demo" data-i18n="btn-demo">Essayer avec l'exemple</button></p>
+      <p class="ed-muted" data-i18n="empty-muted">Le format du fichier est respect&eacute;&nbsp;: A4 portrait ou paysage, 16:9,
          dimensions libres. Rien ne quitte votre navigateur.</p>
     </div>
   </div>
   <div id="ed-viewer" hidden><iframe id="ed-frame" title="Document"></iframe></div>
 </div>
 
-<div id="ed-dropzone"><div>Déposer le fichier HTML ici</div></div>
+<div id="ed-dropzone"><div data-i18n="dropzone">D&eacute;poser le fichier HTML ici</div></div>
 <div id="ed-toasts"></div>
-<footer id="ed-status-bar"><span id="ed-status">Prêt.</span></footer>
+<footer id="ed-status-bar"><span id="ed-status">Pr&ecirc;t.</span></footer>
 
 <script src="app.js"></script>
 </body>

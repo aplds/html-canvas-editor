@@ -17,6 +17,10 @@ Vibe (page GitHub Pages, aucun backend).
   générale.
 - **Formats adaptatifs** : tout changement d'affichage doit respecter la
   détection de format (`inject.js` : `parsePageSize` / `pageFormat`).
+- **Interface bilingue** : toute nouvelle chaîne de l'interface doit exister
+  en FR et EN dans le dictionnaire `I18N` de `app.js` et porter un attribut
+  `data-i18n` / `data-i18n-title` dans `index.html`. Le mode sombre
+  n'habille que l'éditeur, jamais le document rendu.
 
 ## Conventions
 

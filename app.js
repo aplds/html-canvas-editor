@@ -1,19 +1,128 @@
 /* app.js — Canvas - Editeur HTML (autonome).
-   Ouvre un fichier HTML autonome, permet d'en retoucher le texte dans le
-   rendu (mode texte seul : structure verrouillée), propose un mode avancé
-   optionnel (géométrie des éléments), respecte le format de page déclaré
-   par le fichier, exporte le résultat en .html ou prépare l'impression/PDF
-   (polices utilisées embarquées par le navigateur).
-   Aucun serveur, aucune donnée ne quitte le navigateur. */
+   Ouvre un fichier HTML autonome (y compris les exports Canvas Vibe),
+   permet d'en retoucher le texte dans le rendu (mode texte seul), propose
+   un mode avancé optionnel (géométrie des éléments), respecte le format
+   de page déclaré par le fichier, exporte en .html ou prépare l'impression
+   / PDF (polices embarquées par le navigateur). Interface FR/EN, mode
+   sombre. Aucun serveur, aucune donnée ne quitte le navigateur. */
 (function () {
   'use strict';
 
-  var VERSION = '1.4';
+  var VERSION = '1.5';
 
   /* résolu relativement au script (pas à la page) : fiable quel que soit le dossier */
   var INJECT_URL = new URL('inject.js',
     (document.currentScript && document.currentScript.src) || location.href).href;
   var MENTION = 'Document à vocation informationnelle';
+
+  /* ---------- interface bilingue ---------- */
+
+  var I18N = {
+    fr: {
+      'btn-open': 'Ouvrir un HTML',
+      'btn-revert': 'Annuler',
+      'btn-revert-t': 'Abandonner toutes les retouches (Ctrl+Z / Ctrl+Y annulent mot à mot dans une zone)',
+      'btn-reset': 'Réinitialiser',
+      'btn-reset-t': 'Vider le document chargé et revenir à l\u2019écran d\u2019accueil',
+      'btn-export': 'Exporter',
+      'btn-export-t': 'Télécharger le .html (Ctrl+S)',
+      'btn-pdf': 'Exporter PDF',
+      'btn-pdf-t': 'Exporter en PDF (Ctrl+P) : ouvre la boîte d\u2019impression, choisir « Enregistrer au format PDF ». Le format du fichier est respecté et les polices utilisées (même installées sur l\u2019ordinateur) sont embarquées dans le PDF.',
+      'btn-tab': 'Ouvrir',
+      'btn-tab-t': 'Ouvrir le rendu dans un onglet (impression : Ctrl+P, marges aucune, arrière-plans activés)',
+      'btn-zoom-in-t': 'Agrandir',
+      'btn-zoom-out-t': 'Réduire',
+      'btn-zoom-fit-t': 'Ajuster le zoom à la largeur de la fenêtre',
+      'btn-adv': 'Avancé',
+      'btn-adv-t': 'Mode avancé optionnel : sélectionner, déplacer, redimensionner ou retirer des éléments. Double-clic pour éditer un texte, Échap pour désélectionner. Le mode texte seul reste le mode par défaut.',
+      'btn-dark-t': 'Basculer le mode sombre',
+      'btn-lang-t': 'Changer la langue de l\u2019interface (FR/EN)',
+      'save-dot-t': 'Retouches non exportées',
+      'empty-1': 'Ouvrez (ou glissez-déposez) un fichier .html autonome : document mis en page, gabarit, ou fichier HTML issu d\u2019un Canvas Vibe.',
+      'empty-2': 'Vous retouchez les mots directement dans le rendu ; la structure, la mise en page et la charte restent verrouillées.',
+      'btn-demo': 'Essayer avec l\u2019exemple',
+      'empty-muted': 'Le format du fichier est respecté : A4 portrait ou paysage, 16:9, dimensions libres. Rien ne quitte votre navigateur.',
+      'dropzone': 'Déposer le fichier HTML ici',
+      'ready': 'Prêt.',
+      'zone-s': ' zone éditable',
+      'zones-p': ' zones éditables',
+      'modified': ' modifiée(s)',
+      'not-exported': '● non exporté',
+      'advanced': 'mode avancé',
+      'untitled': 'Sans titre',
+      'doc-opened': 'Document ouvert ✔',
+      'not-html': 'Ce fichier n\u2019est pas un document HTML autonome.',
+      'too-big': 'Fichier trop volumineux (max 4 Mo).',
+      'demo-missing': 'Exemple introuvable.',
+      'reverted': 'Retouches annulées.',
+      'exported': 'Fichier exporté ✔',
+      'nothing': 'Aucun document à exporter.',
+      'popup-blocked': 'Onglet bloqué — autorisez les popups ou utilisez « Exporter ».',
+      'popup-blocked-short': 'Onglet bloqué — autorisez les popups.',
+      'pdf-hint': 'Dans la boîte d\u2019impression, choisissez « Enregistrer au format PDF ». Polices et format conservés.',
+      'inject-missing': 'Impossible de charger le module d\u2019édition.',
+      'render-fail': 'Rendu impossible : ',
+      'adv-hint': 'Mode avancé : cliquez un élément pour le sélectionner, glissez pour le déplacer, poignée pour redimensionner, flèches pour ajuster, Suppr pour retirer.',
+      'enter-blocked': 'Retour à la ligne verrouillé — mode texte seul.',
+      'reset-done': 'Éditeur réinitialisé.',
+      'confirm-open': 'Des retouches non exportées seront perdues. Continuer ?',
+      'confirm-revert': 'Abandonner vos retouches ?',
+      'confirm-reset': 'Fermer le document ? Les retouches non exportées seront perdues.'
+    },
+    en: {
+      'btn-open': 'Open an HTML file',
+      'btn-revert': 'Revert',
+      'btn-revert-t': 'Discard all edits (Ctrl+Z / Ctrl+Y undo word by word within a zone)',
+      'btn-reset': 'Reset',
+      'btn-reset-t': 'Clear the loaded document and return to the welcome screen',
+      'btn-export': 'Export',
+      'btn-export-t': 'Download the .html (Ctrl+S)',
+      'btn-pdf': 'Export PDF',
+      'btn-pdf-t': 'Export to PDF (Ctrl+P): opens the print dialog, choose "Save as PDF". The file format is respected and the fonts used (even those installed on the computer) are embedded in the PDF.',
+      'btn-tab': 'Open',
+      'btn-tab-t': 'Open the rendering in a tab (printing: Ctrl+P, no margins, background graphics enabled)',
+      'btn-zoom-in-t': 'Zoom in',
+      'btn-zoom-out-t': 'Zoom out',
+      'btn-zoom-fit-t': 'Fit zoom to the window width',
+      'btn-adv': 'Advanced',
+      'btn-adv-t': 'Optional advanced mode: select, move, resize or remove elements. Double-click to edit a text, Esc to deselect. Text-only mode remains the default.',
+      'btn-dark-t': 'Toggle dark mode',
+      'btn-lang-t': 'Change the interface language (FR/EN)',
+      'save-dot-t': 'Unexported edits',
+      'empty-1': 'Open (or drag & drop) a standalone .html file: a laid-out document, a template, or an HTML file from a Vibe Canvas.',
+      'empty-2': 'You edit words directly in the rendering; the structure, layout and design stay locked.',
+      'btn-demo': 'Try the sample',
+      'empty-muted': 'The file format is respected: A4 portrait or landscape, 16:9, custom sizes. Nothing leaves your browser.',
+      'dropzone': 'Drop the HTML file here',
+      'ready': 'Ready.',
+      'zone-s': ' editable zone',
+      'zones-p': ' editable zones',
+      'modified': ' edited',
+      'not-exported': '● not exported',
+      'advanced': 'advanced mode',
+      'untitled': 'Untitled',
+      'doc-opened': 'Document opened ✔',
+      'not-html': 'This file is not a standalone HTML document.',
+      'too-big': 'File too large (max 4 MB).',
+      'demo-missing': 'Sample not found.',
+      'reverted': 'Edits reverted.',
+      'exported': 'File exported ✔',
+      'nothing': 'No document to export.',
+      'popup-blocked': 'Tab blocked — allow popups or use "Export".',
+      'popup-blocked-short': 'Tab blocked — allow popups.',
+      'pdf-hint': 'In the print dialog, choose "Save as PDF". Fonts and format preserved.',
+      'inject-missing': 'Cannot load the editing module.',
+      'render-fail': 'Cannot render: ',
+      'adv-hint': 'Advanced mode: click an element to select it, drag to move, handle to resize, arrow keys to adjust, Delete to remove.',
+      'enter-blocked': 'Line break locked — text-only mode.',
+      'reset-done': 'Editor reset.',
+      'confirm-open': 'Unexported edits will be lost. Continue?',
+      'confirm-revert': 'Discard your edits?',
+      'confirm-reset': 'Close the document? Unexported edits will be lost.'
+    }
+  };
+  var STR = I18N.fr;
+  function t(key) { return STR[key] || I18N.fr[key] || key; }
 
   var el = {};                    /* éléments UI */
   var state = {
@@ -24,7 +133,9 @@
     zoom: 1,
     autoFit: true,
     advanced: false,              /* mode avancé optionnel */
-    formatKnown: false,          /* un format de page a été détecté dans le fichier */
+    formatKnown: false,           /* un format de page a été détecté dans le fichier */
+    lang: 'fr',
+    dark: false,
     renderedHtml: '',
     pageW: 794, pageH: 1123       /* format courant, adapté au fichier ouvert */
   };
@@ -45,15 +156,21 @@
       .replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-').toLowerCase() || 'document';
   }
   function toast(msg, kind) {
-    var t = document.createElement('div');
-    t.className = 'ed-toast' + (kind ? ' ed-toast-' + kind : '');
-    t.textContent = msg;
-    $('ed-toasts').appendChild(t);
+    var tn = document.createElement('div');
+    tn.className = 'ed-toast' + (kind ? ' ed-toast-' + kind : '');
+    tn.textContent = msg;
+    $('ed-toasts').appendChild(tn);
     var ttl = kind === 'err' ? 8000 : 3400;
-    setTimeout(function () { t.classList.add('ed-toast-out'); }, ttl);
-    setTimeout(function () { t.remove(); }, ttl + 500);
+    setTimeout(function () { tn.classList.add('ed-toast-out'); }, ttl);
+    setTimeout(function () { tn.remove(); }, ttl + 500);
   }
   function confirmDialog(msg) { return window.confirm(msg); }
+  function store(key, val) {
+    try { localStorage.setItem(key, val); } catch (e) { /* silencieux */ }
+  }
+  function readStore(key) {
+    try { return localStorage.getItem(key); } catch (e) { return null; }
+  }
 
   /* ---------- rendu ---------- */
 
@@ -83,9 +200,9 @@
           if (state.advanced) { postAdvanced(true); }   /* réactive après rechargement */
           adaptFormat();         /* le format du fichier s'applique ici */
           updateStatus();
-        }).catch(function () { toast('Impossible de charger le module d\u2019édition.', 'err'); });
+        }).catch(function () { toast(t('inject-missing'), 'err'); });
       } catch (e) {
-        toast('Rendu impossible : ' + e.message, 'err');
+        toast(t('render-fail') + e.message, 'err');
       }
     };
     frame.srcdoc = html;
@@ -109,9 +226,6 @@
 
   /* ---------- format de page ---------- */
 
-  /* Le support prend le format déclaré par le fichier : règle @page
-     (A4, A4 landscape, dimensions en px/mm/in/pt), conteneur à taille
-     fixe (.page/.slide/.canvas...), sinon repli A4 portrait. */
   function adaptFormat() {
     var ld = frameLD();
     var f = ld && ld.pageFormat ? ld.pageFormat() : null;
@@ -136,53 +250,46 @@
 
   function openText(text, fileName) {
     if (!looksLikeHtml(text)) {
-      toast('Ce fichier n\u2019est pas un document HTML autonome.', 'err');
+      toast(t('not-html'), 'err');
       return;
     }
-    if (state.dirty && !confirmDialog('Des retouches non exportées seront perdues. Continuer ?')) {
-      return;
-    }
+    if (state.dirty && !confirmDialog(t('confirm-open'))) { return; }
     state.fileHtml = text;
     state.savedHtml = text;
     state.nom = (fileName || 'document').replace(/\.html?$/i, '');
     updateHeader();
     renderDoc(text);
-    toast('Document ouvert ✔');
+    toast(t('doc-opened'));
   }
 
   function depositFile(file) {
     if (!file) { return; }
-    if (file.size > 4 * 1024 * 1024) { toast('Fichier trop volumineux (max 4 Mo).', 'err'); return; }
+    if (file.size > 4 * 1024 * 1024) { toast(t('too-big'), 'err'); return; }
     file.text().then(function (text) { openText(text, file.name); });
   }
 
   function loadDemo() {
     fetch('demo/sample.html').then(function (r) { return r.text(); })
-      .then(function (t) { openText(t, 'exemple.html'); })
-      .catch(function () { toast('Exemple introuvable.', 'err'); });
+      .then(function (tt) { openText(tt, 'exemple.html'); })
+      .catch(function () { toast(t('demo-missing'), 'err'); });
   }
 
-  /* ---------- annulation / export ---------- */
+  /* ---------- annulation / réinitialisation / export ---------- */
 
-  /* Annuler : revient au dernier état exporté (ou au fichier à l'ouverture).
-     Pour annuler mot à mot : Ctrl+Z natif dans une zone, Ctrl+Y pour rejouer. */
   function revert() {
     if (!state.renderedHtml) { return; }
     var ld = frameLD();
-    if ((ld && ld.isDirty() || state.dirty) && !confirmDialog('Abandonner vos retouches ?')) { return; }
+    if ((ld && ld.isDirty() || state.dirty) && !confirmDialog(t('confirm-revert'))) { return; }
     renderDoc(state.savedHtml || state.fileHtml);
     state.dirty = false;
     el.saveDot.hidden = true;
-    toast('Retouches annulées.');
+    toast(t('reverted'));
   }
 
   /* Réinitialiser : vide le document chargé et retourne à l'écran d'accueil. */
   function resetDoc() {
     var ld = frameLD();
-    if ((ld && ld.isDirty() || state.dirty) &&
-        !confirmDialog('Fermer le document ? Les retouches non exportées seront perdues.')) {
-      return;
-    }
+    if ((ld && ld.isDirty() || state.dirty) && !confirmDialog(t('confirm-reset'))) { return; }
     state.fileHtml = '';
     state.savedHtml = '';
     state.renderedHtml = '';
@@ -204,19 +311,19 @@
     el.empty.hidden = false;
     el.docname.textContent = '\u2014';
     setZoom(1, false);
-    setStatus('Prêt.');
-    toast('Éditeur réinitialisé.');
+    setStatus(t('ready'));
+    toast(t('reset-done'));
   }
 
   function exportHtml(openTab) {
     var ld = frameLD();
     var out = ld ? ld.serialize() : (state.savedHtml || state.fileHtml);
-    if (!out) { toast('Aucun document à exporter.', 'err'); return; }
+    if (!out) { toast(t('nothing'), 'err'); return; }
     var blob = new Blob([out], { type: 'text/html;charset=utf-8' });
     var url = URL.createObjectURL(blob);
     if (openTab) {
       var w = window.open(url, '_blank');
-      if (!w) { toast('Onglet bloqué — autorisez les popups ou utilisez « Exporter ».', 'err'); }
+      if (!w) { toast(t('popup-blocked'), 'err'); }
       setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
       return;
     }
@@ -231,20 +338,16 @@
     state.dirty = false;
     el.saveDot.hidden = true;
     updateStatus();
-    toast('Fichier exporté ✔');
+    toast(t('exported'));
   }
 
-  /* Export PDF : ouvre une copie propre du document dans un onglet et
-     déclenche l'impression. L'utilisateur choisit « Enregistrer au format
-     PDF » : le navigateur respecte le format @page imposé ci-dessous et
-     embarque les polices réellement utilisées (y compris les polices
-     installées sur l'ordinateur) dans le PDF produit. */
+  /* Export PDF : copie propre + impression ; le navigateur embarque les
+     polices utilisées (y compris installées sur l'ordinateur). */
   function exportPdf() {
     var ld = frameLD();
     var out = ld ? ld.serialize() : (state.savedHtml || state.fileHtml);
-    if (!out) { toast('Aucun document à exporter.', 'err'); return; }
+    if (!out) { toast(t('nothing'), 'err'); return; }
     if (state.formatKnown && !/@page/i.test(out)) {
-      /* le fichier ne déclare pas son format : on impose le format détecté */
       out = out.replace(/<\/head>/i,
         '<style data-ed-injected="1">@page { size: ' + state.pageW + 'px ' +
         state.pageH + 'px; margin: 0; }</style></head>');
@@ -256,11 +359,11 @@
     var url = URL.createObjectURL(blob);
     var w = window.open(url, '_blank');
     if (!w) {
-      toast('Onglet bloqué — autorisez les popups.', 'err');
+      toast(t('popup-blocked-short'), 'err');
       URL.revokeObjectURL(url);
       return;
     }
-    toast('Dans la boîte d\u2019impression, choisissez « Enregistrer au format PDF ». Polices et format conservés.');
+    toast(t('pdf-hint'));
     setTimeout(function () { URL.revokeObjectURL(url); }, 120000);
   }
 
@@ -268,19 +371,20 @@
 
   function setStatus(s) { el.status.textContent = s; }
   function updateStatus() {
+    if (!state.renderedHtml) { return; }
     var ld = frameLD();
     var n = ld ? ld.zoneCount() : 0;
-    var parts = [n + (n > 1 ? ' zones éditables' : ' zone éditable')];
+    var parts = [n + (n > 1 ? t('zones-p') : t('zone-s'))];
     if (ld && ld.isDirty()) {
-      parts.push(ld.edited() + ' modifiée(s)');
-      parts.push('● non exporté');
+      parts.push(ld.edited() + t('modified'));
+      parts.push(t('not-exported'));
     }
     parts.push('format ' + state.pageW + '×' + state.pageH);
-    if (state.advanced) { parts.push('mode avancé'); }
+    if (state.advanced) { parts.push(t('advanced')); }
     setStatus(parts.join(' — '));
   }
   function updateHeader() {
-    el.docname.textContent = state.nom || 'Sans titre';
+    el.docname.textContent = state.nom || t('untitled');
   }
   function markDirty() {
     state.dirty = true;
@@ -305,10 +409,35 @@
     state.advanced = !state.advanced;
     el.btnAdv.setAttribute('aria-pressed', state.advanced ? 'true' : 'false');
     postAdvanced(state.advanced);
-    if (state.advanced) {
-      toast('Mode avancé : cliquez un élément pour le sélectionner, glissez pour le déplacer, poignée pour redimensionner, flèches pour ajuster, Suppr pour retirer.');
-    }
+    if (state.advanced) { toast(t('adv-hint')); }
     updateStatus();
+  }
+
+  /* langue : applique le dictionnaire aux textes statiques (data-i18n) */
+  function applyStatic() {
+    document.querySelectorAll('[data-i18n]').forEach(function (n) {
+      n.textContent = t(n.getAttribute('data-i18n'));
+    });
+    document.querySelectorAll('[data-i18n-title]').forEach(function (n) {
+      n.setAttribute('title', t(n.getAttribute('data-i18n-title')));
+    });
+  }
+  function setLang(lang) {
+    state.lang = (lang === 'en') ? 'en' : 'fr';
+    STR = I18N[state.lang];
+    document.documentElement.lang = state.lang;
+    el.btnLang.textContent = state.lang.toUpperCase();
+    applyStatic();
+    if (state.renderedHtml) { updateStatus(); } else { setStatus(t('ready')); }
+    store('ed-lang', state.lang);
+  }
+
+  /* mode sombre : habillage de l'éditeur uniquement, jamais du document */
+  function setTheme(dark) {
+    state.dark = !!dark;
+    document.body.classList.toggle('ed-dark', state.dark);
+    el.btnDark.textContent = state.dark ? '\u2600' : '\uD83C\uDF19';
+    store('ed-dark', state.dark ? '1' : '0');
   }
 
   function init() {
@@ -316,7 +445,7 @@
     el.frame = $('ed-frame'); el.viewer = $('ed-viewer'); el.empty = $('ed-empty');
     el.docname = $('ed-docname'); el.status = $('ed-status');
     el.saveDot = $('ed-save-dot'); el.zoomLabel = $('ed-zoom-label');
-    el.btnAdv = $('ed-btn-adv');
+    el.btnAdv = $('ed-btn-adv'); el.btnDark = $('ed-btn-dark'); el.btnLang = $('ed-btn-lang');
 
     $('ed-btn-revert').addEventListener('click', revert);
     $('ed-btn-reset').addEventListener('click', resetDoc);
@@ -329,6 +458,8 @@
     $('ed-zoom-out').addEventListener('click', function () { setZoom(state.zoom - 0.1, true); });
     $('ed-zoom-fit').addEventListener('click', function () { state.autoFit = true; fitZoom(); });
     el.btnAdv.addEventListener('click', toggleAdvanced);
+    el.btnDark.addEventListener('click', function () { setTheme(!state.dark); });
+    el.btnLang.addEventListener('click', function () { setLang(state.lang === 'fr' ? 'en' : 'fr'); });
     window.addEventListener('resize', fitZoom);
 
     /* Ctrl+S : export HTML ; Ctrl+P : export PDF (depuis la page) */
@@ -376,12 +507,19 @@
       else if (m.kind === 'drag-in') { dragShow(); }
       else if (m.kind === 'drag-out') { dragHide(); }
       else if (m.kind === 'file-drop' && m.file) { dragHide(); depositFile(m.file); }
-      else if (m.kind === 'enter-blocked') { toast('Retour à la ligne verrouillé — mode texte seul.'); }
+      else if (m.kind === 'enter-blocked') { toast(t('enter-blocked')); }
       else if (m.kind === 'marked') { updateStatus(); }
       else if (m.kind === 'ctrl-s') { exportHtml(false); }
       else if (m.kind === 'ctrl-p') { exportPdf(); }
       else if (m.kind === 'advanced') { updateStatus(); }
     });
+
+    /* préférences locales : langue, puis thème (système par défaut) */
+    setLang(readStore('ed-lang') || 'fr');
+    var d = readStore('ed-dark');
+    var sysDark = window.matchMedia &&
+      window.matchMedia('(prefers-color-scheme: dark)').matches;
+    setTheme(d === null ? sysDark : d === '1');
 
     setZoom(1, false);
   }

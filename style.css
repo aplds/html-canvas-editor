@@ -1,6 +1,6 @@
 :root {
   --bg: #f6f7f9; --panel: #ffffff; --ink: #282929; --line: #d9dde3;
-  --accent: #0d6efd; --accent-ink: #ffffff;
+  --accent: #0d6efd; --accent-ink: #ffffff; --muted: #6b7280;
 }
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
@@ -26,7 +26,7 @@ body {
 #ed-headtext { display: flex; flex-direction: column; min-width: 0; }
 #ed-headtext strong { font-size: 12px; }
 #ed-docname {
-  font-size: 11px; color: #6b7280;
+  font-size: 11px; color: var(--muted);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 340px;
 }
 #ed-save-dot { color: #e8590c; font-size: 15px; }
@@ -42,7 +42,7 @@ body {
 .ed-btn[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
 .ed-primary:hover:not(:disabled) { background: #0b5ed7; }
 .ed-zoom { padding: 4px 8px; }
-#ed-zoom-label { font-size: 11px; color: #6b7280; min-width: 34px; text-align: center; }
+#ed-zoom-label { font-size: 11px; color: var(--muted); min-width: 34px; text-align: center; }
 .ed-sep { width: 1px; height: 18px; background: var(--line); }
 
 /* ---- scène ---- */
@@ -53,7 +53,7 @@ body {
 }
 /* l'attribut hidden doit gagner sur display:flex */
 #ed-empty[hidden], #ed-viewer[hidden] { display: none; }
-#ed-empty { align-items: center; justify-content: center; text-align: center; color: #6b7280; }
+#ed-empty { align-items: center; justify-content: center; text-align: center; color: var(--muted); }
 #ed-empty h2 { color: var(--ink); margin: 0 0 6px; font-size: 16px; }
 #ed-empty p { margin: 4px 0; max-width: 480px; }
 #ed-empty code { background: #eef1f5; padding: 1px 5px; border-radius: 4px; }
@@ -99,7 +99,24 @@ body {
 .ed-toast-out { opacity: 0; }
 
 #ed-status-bar {
-  padding: 4px 10px; font-size: 11px; color: #6b7280;
+  padding: 4px 10px; font-size: 11px; color: var(--muted);
   background: var(--panel); border-top: 1px solid var(--line);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+/* ---- mode sombre : habillage de l'éditeur, jamais du document ---- */
+body.ed-dark {
+  --bg: #1b1d1f; --panel: #242629; --ink: #e8e9ea; --line: #3a3d42;
+  --muted: #9aa4b2;
+  color-scheme: dark;
+}
+body.ed-dark .ed-btn:hover:not(:disabled) { background: #2e3136; border-color: #4a4e55; }
+body.ed-dark #ed-logo { color: #14161a; }
+body.ed-dark #ed-empty code { background: #2e3136; }
+body.ed-dark .ed-toast { color: #14161a; }
+body.ed-dark .ed-btn[aria-pressed="true"] { color: #14161a; }
+body.ed-dark #ed-viewer {
+  background:
+    radial-gradient(circle at 1px 1px, #33373d 1px, transparent 0) 0 0/22px 22px,
+    var(--bg);
 }

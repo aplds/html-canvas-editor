@@ -35,7 +35,7 @@ Ouvrir <https://aplds.github.io/html-canvas-editor/>, puis :
 
 ## Mode avancé (optionnel)
 
-Le bouton **Avancé** déverrouille la géométrie, pour réaligner une forme,
+Le bouton **Avancé** (mode optionnel) déverrouille la géométrie, pour réaligner une forme,
 redimensionner un bloc ou retirer un élément :
 
 - **clic** : sélectionner un élément (cadre orange) ; **Échap** :
@@ -64,6 +64,12 @@ responsabilité.
 - **Exemple intégré** : bouton « Essayer avec l'exemple ».
 - **Export PDF** : impression navigateur, format du fichier respecté,
   polices embarquées (visibles partout à l'identique).
+- **Mode sombre** : bascule dans la barre d'outils, suit la préférence du
+  système par défaut ; il n'habille jamais le document affiché.
+- **Interface FR/EN** : bascule de langue, tous les textes de l'éditeur
+  sont traduits.
+- Les préférences (thème, langue) restent dans le ``localStorage`` du
+  navigateur : rien n'est envoyé nulle part.
 
 ## Développement
 
