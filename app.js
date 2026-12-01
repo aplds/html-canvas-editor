@@ -1,14 +1,16 @@
 /* app.js — Canvas - Editeur HTML (autonome).
    Ouvre un fichier HTML autonome (y compris les exports Canvas Vibe),
    permet d'en retoucher le texte dans le rendu (mode texte seul), propose
-   un mode avancé optionnel (géométrie des éléments), respecte le format
-   de page déclaré par le fichier, exporte en .html ou prépare l'impression
-   / PDF (polices embarquées par le navigateur). Interface FR/EN, mode
-   sombre. Aucun serveur, aucune donnée ne quitte le navigateur. */
+   un mode avancé optionnel (sélection, groupes, géométrie), une
+   bibliothèque d'éléments (panneau gauche) et un arbre structurel avec
+   verrouillage (panneau droit). Respecte le format de page déclaré par le
+   fichier, exporte en .html ou prépare l'impression / PDF. Interface
+   FR/EN, mode sombre. Aucun serveur, aucune donnée ne quitte le
+   navigateur. */
 (function () {
   'use strict';
 
-  var VERSION = '1.5';
+  var VERSION = '1.6';
 
   /* résolu relativement au script (pas à la page) : fiable quel que soit le dossier */
   var INJECT_URL = new URL('inject.js',
@@ -34,7 +36,7 @@
       'btn-zoom-out-t': 'Réduire',
       'btn-zoom-fit-t': 'Ajuster le zoom à la largeur de la fenêtre',
       'btn-adv': 'Avancé',
-      'btn-adv-t': 'Mode avancé optionnel : sélectionner, déplacer, redimensionner ou retirer des éléments. Double-clic pour éditer un texte, Échap pour désélectionner. Le mode texte seul reste le mode par défaut.',
+      'btn-adv-t': 'Mode avancé optionnel : sélection (clic, Maj+clic, lasso), groupes, déplacement, redimensionnement, suppression. Double-clic pour éditer un texte ou entrer dans un groupe, Échap pour désélectionner. Le mode texte seul reste le mode par défaut.',
       'btn-dark-t': 'Basculer le mode sombre',
       'btn-lang-t': 'Changer la langue de l\u2019interface (FR/EN)',
       'save-dot-t': 'Retouches non exportées',
@@ -62,12 +64,28 @@
       'pdf-hint': 'Dans la boîte d\u2019impression, choisissez « Enregistrer au format PDF ». Polices et format conservés.',
       'inject-missing': 'Impossible de charger le module d\u2019édition.',
       'render-fail': 'Rendu impossible : ',
-      'adv-hint': 'Mode avancé : cliquez un élément pour le sélectionner, glissez pour le déplacer, poignée pour redimensionner, flèches pour ajuster, Suppr pour retirer.',
+      'adv-hint': 'Mode avancé : cliquez un élément (Maj+clic pour ajouter, lasso sur le vide pour une sélection multiple), glissez pour déplacer, poignée pour redimensionner, flèches pour ajuster, Suppr pour retirer.',
       'enter-blocked': 'Retour à la ligne verrouillé — mode texte seul.',
       'reset-done': 'Éditeur réinitialisé.',
       'confirm-open': 'Des retouches non exportées seront perdues. Continuer ?',
       'confirm-revert': 'Abandonner vos retouches ?',
-      'confirm-reset': 'Fermer le document ? Les retouches non exportées seront perdues.'
+      'confirm-reset': 'Fermer le document ? Les retouches non exportées seront perdues.',
+      'lib-title': 'Éléments',
+      'btn-store': 'Stocker la sélection',
+      'btn-insert': 'Insérer',
+      'btn-lib-del': 'Retirer de la bibliothèque',
+      'lib-empty': 'Bibliothèque vide : sélectionnez un élément du document (mode avancé), puis « Stocker la sélection ».',
+      'stored': 'Élément stocké ✔',
+      'inserted': 'Copie insérée ✔',
+      'store-empty': 'Sélectionnez d\u2019abord un élément (mode avancé).',
+      'lib-full': 'Bibliothèque trop volumineuse (max 100 éléments).',
+      'tree-title': 'Structure',
+      'btn-group': 'Grouper',
+      'btn-ungroup': 'Dégrouper',
+      'grouped': 'Groupe créé ✔ (Échap pour en sortir, double-clic pour éditer un élément)',
+      'ungrouped': 'Groupe dissous ✔',
+      'lock-t': 'Verrouiller / déverrouiller',
+      'group-t': 'Appartient à un groupe'
     },
     en: {
       'btn-open': 'Open an HTML file',
@@ -85,7 +103,7 @@
       'btn-zoom-out-t': 'Zoom out',
       'btn-zoom-fit-t': 'Fit zoom to the window width',
       'btn-adv': 'Advanced',
-      'btn-adv-t': 'Optional advanced mode: select, move, resize or remove elements. Double-click to edit a text, Esc to deselect. Text-only mode remains the default.',
+      'btn-adv-t': 'Optional advanced mode: selection (click, Shift+click, lasso), groups, move, resize, remove. Double-click to edit a text or enter a group, Esc to deselect. Text-only mode remains the default.',
       'btn-dark-t': 'Toggle dark mode',
       'btn-lang-t': 'Change the interface language (FR/EN)',
       'save-dot-t': 'Unexported edits',
@@ -113,12 +131,28 @@
       'pdf-hint': 'In the print dialog, choose "Save as PDF". Fonts and format preserved.',
       'inject-missing': 'Cannot load the editing module.',
       'render-fail': 'Cannot render: ',
-      'adv-hint': 'Advanced mode: click an element to select it, drag to move, handle to resize, arrow keys to adjust, Delete to remove.',
+      'adv-hint': 'Advanced mode: click an element (Shift+click to add, lasso on empty space for multiple selection), drag to move, handle to resize, arrow keys to adjust, Delete to remove.',
       'enter-blocked': 'Line break locked — text-only mode.',
       'reset-done': 'Editor reset.',
       'confirm-open': 'Unexported edits will be lost. Continue?',
       'confirm-revert': 'Discard your edits?',
-      'confirm-reset': 'Close the document? Unexported edits will be lost.'
+      'confirm-reset': 'Close the document? Unexported edits will be lost.',
+      'lib-title': 'Elements',
+      'btn-store': 'Store selection',
+      'btn-insert': 'Insert',
+      'btn-lib-del': 'Remove from library',
+      'lib-empty': 'Empty library: select an element of the document (advanced mode), then "Store selection".',
+      'stored': 'Element stored ✔',
+      'inserted': 'Copy inserted ✔',
+      'store-empty': 'Select an element first (advanced mode).',
+      'lib-full': 'Library too large (max 100 elements).',
+      'tree-title': 'Structure',
+      'btn-group': 'Group',
+      'btn-ungroup': 'Ungroup',
+      'grouped': 'Group created ✔ (Esc to leave, double-click to edit one element)',
+      'ungrouped': 'Group dissolved ✔',
+      'lock-t': 'Lock / unlock',
+      'group-t': 'Belongs to a group'
     }
   };
   var STR = I18N.fr;
@@ -136,6 +170,7 @@
     formatKnown: false,           /* un format de page a été détecté dans le fichier */
     lang: 'fr',
     dark: false,
+    elements: [],                 /* bibliothèque : [{ id, label, html }] */
     renderedHtml: '',
     pageW: 794, pageH: 1123       /* format courant, adapté au fichier ouvert */
   };
@@ -208,6 +243,12 @@
     frame.srcdoc = html;
     el.empty.hidden = true;
     el.viewer.hidden = false;
+    el.lib.hidden = false;        /* panneaux visibles dès qu'un document est ouvert */
+    el.tree.hidden = false;
+    el.btnStore.disabled = true;
+    el.btnGroup.hidden = true;
+    el.btnUngroup.hidden = true;
+    el.treeList.textContent = '';
   }
 
   function frameLD() {
@@ -217,12 +258,11 @@
     var ld = frameLD();
     return ld ? ld.serialize() : state.renderedHtml;
   }
-  function postAdvanced(on) {
-    try {
-      el.frame.contentWindow.postMessage(
-        { source: 'ed-app', kind: 'set-advanced', on: !!on }, '*');
-    } catch (e) { /* silencieux */ }
+  function postToDoc(msg) {
+    msg.source = 'ed-app';
+    try { el.frame.contentWindow.postMessage(msg, '*'); } catch (e) { /* silencieux */ }
   }
+  function postAdvanced(on) { postToDoc({ kind: 'set-advanced', on: !!on }); }
 
   /* ---------- format de page ---------- */
 
@@ -309,6 +349,8 @@
     el.saveDot.hidden = true;
     el.viewer.hidden = true;
     el.empty.hidden = false;
+    el.lib.hidden = true;         /* les panneaux suivent le document */
+    el.tree.hidden = true;
     el.docname.textContent = '\u2014';
     setZoom(1, false);
     setStatus(t('ready'));
@@ -413,7 +455,111 @@
     updateStatus();
   }
 
-  /* langue : applique le dictionnaire aux textes statiques (data-i18n) */
+  /* ---------- bibliothèque d'éléments (panneau gauche) ---------- */
+
+  function loadElements() {
+    var raw = readStore('ed-elements');
+    state.elements = [];
+    if (!raw) { return; }
+    try {
+      var arr = JSON.parse(raw);
+      if (Object.prototype.toString.call(arr) === '[object Array]') {
+        state.elements = arr.filter(function (it) { return it && it.html; });
+      }
+    } catch (e) { state.elements = []; }
+  }
+  function saveElements() {
+    var json = JSON.stringify(state.elements.slice(0, 100));
+    if (json.length > 2000000) {
+      state.elements.pop();
+      toast(t('lib-full'), 'err');
+      return;
+    }
+    store('ed-elements', json);
+  }
+  function updateLibCount() {
+    el.libCount.textContent = state.elements.length ? String(state.elements.length) : '';
+  }
+  function renderLib() {
+    var list = el.libList;
+    list.textContent = '';
+    if (!state.elements.length) {
+      var p = document.createElement('p');
+      p.className = 'ed-muted';
+      p.textContent = t('lib-empty');
+      list.appendChild(p);
+      return;
+    }
+    state.elements.forEach(function (it) {
+      var row = document.createElement('div');
+      row.className = 'ed-lib-item';
+      var nm = document.createElement('span');
+      nm.className = 'ed-lib-name';
+      nm.textContent = it.label || it.html.slice(0, 40);
+      nm.title = it.label || '';
+      var bIns = document.createElement('button');
+      bIns.className = 'ed-btn';
+      bIns.textContent = t('btn-insert');
+      bIns.addEventListener('click', function () {
+        if (!state.renderedHtml) { return; }
+        postToDoc({ kind: 'insert-element', html: it.html });
+        toast(t('inserted'));
+      });
+      var bDel = document.createElement('button');
+      bDel.className = 'ed-btn ed-lib-del';
+      bDel.textContent = '\u00D7';
+      bDel.title = t('btn-lib-del');
+      bDel.addEventListener('click', function () {
+        state.elements = state.elements.filter(function (x) { return x !== it; });
+        saveElements();
+        renderLib();
+        updateLibCount();
+      });
+      row.appendChild(nm); row.appendChild(bIns); row.appendChild(bDel);
+      list.appendChild(row);
+    });
+  }
+
+  /* ---------- arbre structurel (panneau droit) ---------- */
+
+  var lastTreeNodes = [];
+  function renderTree(nodes) {
+    lastTreeNodes = nodes || [];
+    var list = el.treeList;
+    list.textContent = '';
+    lastTreeNodes.forEach(function (n, i) {
+      var row = document.createElement('div');
+      row.className = 'ed-tree-row' + (n.sel ? ' ed-tree-on' : '') +
+        (n.locked ? ' ed-tree-lock' : '');
+      row.style.paddingLeft = (8 + n.depth * 14) + 'px';
+      var gl = document.createElement('span');
+      gl.className = 'ed-tree-badge' + (n.group ? '' : ' ed-hide');
+      gl.textContent = 'G';
+      gl.title = t('group-t');
+      var lab = document.createElement('span');
+      lab.className = 'ed-tree-label';
+      lab.textContent = n.label;
+      var lk = document.createElement('button');
+      lk.className = 'ed-tree-lock';
+      lk.textContent = n.locked ? '\uD83D\uDD12' : '\uD83D\uDD13';
+      lk.title = t('lock-t');
+      lk.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        postToDoc({ kind: 'toggle-lock', index: i });
+      });
+      row.addEventListener('click', function () {
+        postToDoc({ kind: 'select-node', index: i });
+      });
+      row.appendChild(gl); row.appendChild(lab); row.appendChild(lk);
+      list.appendChild(row);
+    });
+    /* suivre la sélection : la ligne active reste visible */
+    var on = list.querySelector('.ed-tree-on');
+    if (on && on.scrollIntoView) { try { on.scrollIntoView({ block: 'nearest' }); } catch (e) { /* repli */ } }
+  }
+
+  /* ---------- langue / thème ---------- */
+
   function applyStatic() {
     document.querySelectorAll('[data-i18n]').forEach(function (n) {
       n.textContent = t(n.getAttribute('data-i18n'));
@@ -428,11 +574,10 @@
     document.documentElement.lang = state.lang;
     el.btnLang.textContent = state.lang.toUpperCase();
     applyStatic();
+    renderLib();                  /* boutons dynamiques de la bibliothèque */
     if (state.renderedHtml) { updateStatus(); } else { setStatus(t('ready')); }
     store('ed-lang', state.lang);
   }
-
-  /* mode sombre : habillage de l'éditeur uniquement, jamais du document */
   function setTheme(dark) {
     state.dark = !!dark;
     document.body.classList.toggle('ed-dark', state.dark);
@@ -446,6 +591,11 @@
     el.docname = $('ed-docname'); el.status = $('ed-status');
     el.saveDot = $('ed-save-dot'); el.zoomLabel = $('ed-zoom-label');
     el.btnAdv = $('ed-btn-adv'); el.btnDark = $('ed-btn-dark'); el.btnLang = $('ed-btn-lang');
+    el.lib = $('ed-lib'); el.tree = $('ed-tree');
+    el.libList = $('ed-lib-list'); el.libCount = $('ed-lib-count');
+    el.btnStore = $('ed-btn-store');
+    el.treeList = $('ed-tree-list');
+    el.btnGroup = $('ed-btn-group'); el.btnUngroup = $('ed-btn-ungroup');
 
     $('ed-btn-revert').addEventListener('click', revert);
     $('ed-btn-reset').addEventListener('click', resetDoc);
@@ -460,6 +610,11 @@
     el.btnAdv.addEventListener('click', toggleAdvanced);
     el.btnDark.addEventListener('click', function () { setTheme(!state.dark); });
     el.btnLang.addEventListener('click', function () { setLang(state.lang === 'fr' ? 'en' : 'fr'); });
+    el.btnStore.addEventListener('click', function () {
+      postToDoc({ kind: 'store-selection' });
+    });
+    el.btnGroup.addEventListener('click', function () { postToDoc({ kind: 'group' }); });
+    el.btnUngroup.addEventListener('click', function () { postToDoc({ kind: 'ungroup' }); });
     window.addEventListener('resize', fitZoom);
 
     /* Ctrl+S : export HTML ; Ctrl+P : export PDF (depuis la page) */
@@ -503,6 +658,7 @@
     window.addEventListener('message', function (e) {
       var m = e.data;
       if (!m || m.source !== 'ed-inject') { return; }
+      var d = m.data || {};
       if (m.kind === 'input') { markDirty(); }
       else if (m.kind === 'drag-in') { dragShow(); }
       else if (m.kind === 'drag-out') { dragHide(); }
@@ -511,15 +667,37 @@
       else if (m.kind === 'marked') { updateStatus(); }
       else if (m.kind === 'ctrl-s') { exportHtml(false); }
       else if (m.kind === 'ctrl-p') { exportPdf(); }
-      else if (m.kind === 'advanced') { updateStatus(); }
+      else if (m.kind === 'tree-changed') { renderTree(d.nodes); }
+      else if (m.kind === 'adv-sel') {
+        el.btnStore.disabled = !d.n;
+        el.btnGroup.hidden = !d.groupable;
+        el.btnUngroup.hidden = !d.inGroup;
+      }
+      else if (m.kind === 'element-snapshot') {
+        if (d.html) {
+          state.elements.unshift({ id: Date.now(), label: d.label, html: d.html });
+          saveElements();
+          renderLib();
+          updateLibCount();
+          toast(t('stored'));
+        } else {
+          toast(t('store-empty'), 'err');
+        }
+      }
+      else if (m.kind === 'grouped') { toast(t('grouped')); }
+      else if (m.kind === 'ungrouped') { toast(t('ungrouped')); }
     });
 
     /* préférences locales : langue, puis thème (système par défaut) */
     setLang(readStore('ed-lang') || 'fr');
-    var d = readStore('ed-dark');
+    var dk = readStore('ed-dark');
     var sysDark = window.matchMedia &&
       window.matchMedia('(prefers-color-scheme: dark)').matches;
-    setTheme(d === null ? sysDark : d === '1');
+    setTheme(dk === null ? sysDark : dk === '1');
+
+    loadElements();
+    renderLib();
+    updateLibCount();
 
     setZoom(1, false);
   }

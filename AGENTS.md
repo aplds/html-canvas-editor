@@ -21,6 +21,9 @@ Vibe (page GitHub Pages, aucun backend).
   en FR et EN dans le dictionnaire `I18N` de `app.js` et porter un attribut
   `data-i18n` / `data-i18n-title` dans `index.html`. Le mode sombre
   n'habille que l'éditeur, jamais le document rendu.
+- **Groupes, verrous et bibliothèque** : entités de session côté iframe
+  (`inject.js`), aucune trace dans le fichier exporté ; seuls les
+  déplacements (styles inline) et les copies insérées persistent.
 
 ## Conventions
 

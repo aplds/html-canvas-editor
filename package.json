@@ -5,7 +5,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node tests/test_inject.mjs && node tests/test_format.mjs && node tests/test_advanced.mjs"
+    "test": "node tests/test_inject.mjs && node tests/test_format.mjs && node tests/test_advanced.mjs && node tests/test_elements.mjs"
   },
   "devDependencies": {
     "jsdom": "^24.0.0"

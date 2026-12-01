@@ -51,6 +51,31 @@ dans le PDF. Par défaut l'outil reste en mode texte seul ; le mode avancé
 est un choix explicite, la structure modifiée est sous votre
 responsabilité.
 
+### Sélection multiple, lasso et groupes
+
+- **Maj+clic** : ajouter/retirer un élément de la sélection ;
+- **lasso** : tracer un rectangle sur une zone vide pour sélectionner
+  tous les éléments qu'il contient ;
+- **Grouper** (panneau Structure, visible dès que plusieurs éléments sont
+  sélectionnés) : les éléments du groupe se déplacent ensemble ;
+  **double-clic** sur un membre pour n'éditer que lui, **Échap** pour
+  revenir à la sélection du groupe, **Dégrouper** pour dissoudre.
+  Les groupes sont des entités de session : aucune trace dans le fichier
+  exporté (seuls les déplacements, en styles inline, restent).
+
+### Panneau Éléments (gauche) et Structure (droite)
+
+- **Éléments** : bibliothèque personnelle, vide au départ. Sélectionnez
+  un élément du document (mode avancé) puis « Stocker la sélection » ;
+  chaque élément stocké peut être réinséré comme copie dans n'importe quel
+  document (« Insérer », placé après la sélection courante). La
+  bibliothèque reste dans le ``localStorage`` du navigateur.
+- **Structure** : arbre du document ouvert. Cliquer une ligne sélectionne
+  l'élément dans la page (et l'y fait défiler) ; l'élément sélectionné
+  dans la page apparaît en surbrillance dans l'arbre ; le cadenas
+  verrouille un élément (non sélectionnable, non éditable) ; le badge
+  **G** signale l'appartenance à un groupe.
+
 ## Caractéristiques
 
 - **Aucun serveur** : la page n'envoie rien, tout se passe dans le

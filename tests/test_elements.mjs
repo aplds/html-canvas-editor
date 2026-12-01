@@ -1,0 +1,80 @@
+/* tests/test_elements.mjs — bibliothèque, arbre, groupes, verrous. */
+import { readFileSync } from 'node:fs';
+import assert from 'node:assert/strict';
+import { JSDOM } from 'jsdom';
+
+const injectSrc = readFileSync('inject.js', 'utf8');
+const sample = readFileSync('demo/sample.html', 'utf8');
+
+function charge(html) {
+  const dom = new JSDOM(html, { runScripts: 'outside-only' });
+  dom.window.eval(injectSrc);
+  return dom;
+}
+
+const dom = charge(sample);
+const w = dom.window, doc = w.document;
+const LD = w.LD;
+
+/* 1. arbre : nœuds, profondeur, sélection visible */
+LD.advanced.setEnabled(true);
+const h1 = doc.querySelector('h1');
+const carte = doc.querySelector('.carte');
+const p = doc.querySelector('.carte p');
+LD.advanced.select(h1);
+let tr = LD.advanced.tree();
+assert.ok(tr.length > 10, 'arbre rempli (' + tr.length + ' nœuds)');
+const h1n = tr.find(n => n.tag === 'h1');
+assert.ok(h1n, 'nœud h1 présent');
+assert.equal(h1n.sel, true, 'sélection visible dans l arbre');
+assert.ok(tr.some(n => n.depth >= 1), 'profondeurs imbriquées présentes');
+
+/* 2. sélection multiple + déplacement ensemble */
+LD.advanced.selectSet([h1, carte]);
+assert.equal(LD.advanced.count(), 2, 'deux éléments sélectionnés');
+LD.advanced.moveAll(5, 7);
+assert.ok(/translate\(5px,7px\)/.test(h1.style.transform), 'h1 déplacé');
+assert.ok(/translate\(5px,7px\)/.test(carte.style.transform), 'carte déplacée');
+
+/* 3. groupe : création, appartenance, dissolution */
+assert.equal(LD.advanced.group(), true, 'groupe créé');
+assert.equal(LD.advanced.isGroup(), true, 'la sélection forme le groupe');
+tr = LD.advanced.tree();
+assert.ok(tr.filter(n => n.group).length >= 2, 'membres marqués G dans l arbre');
+/* édition précise d'un membre (double-clic simulé par l'API) */
+LD.advanced.select(carte);
+assert.equal(LD.advanced.inGroup(), true, 'le membre appartient au groupe');
+assert.equal(LD.advanced.ungroup(), true, 'groupe dissous');
+assert.equal(LD.advanced.inGroup(), false, 'plus de groupe');
+
+/* 4. verrou : verrouillé = non sélectionnable, zone non éditable */
+LD.advanced.select(h1);
+LD.advanced.toggleLock(h1);
+assert.equal(LD.advanced.isLocked(h1), true, 'verrouillé');
+assert.equal(h1.getAttribute('contenteditable'), 'false', 'zone verrouillée non éditable');
+LD.advanced.select(h1);
+assert.equal(LD.advanced.count(), 0, 'un élément verrouillé n est pas sélectionnable');
+LD.advanced.toggleLock(h1);
+assert.equal(LD.advanced.isLocked(h1), false, 'déverrouillé');
+
+/* 5. bibliothèque : snapshot propre, insertion d'une copie, re-marquage */
+const html = LD.advanced.snapshot(h1);
+assert.ok(html.indexOf('<h1') !== -1, 'le snapshot contient l élément');
+assert.ok(html.indexOf('data-ed-idx') === -1, 'le snapshot est propre');
+LD.advanced.select(h1);
+const newEl = LD.advanced.insertElement('<div class="copie">Un texte ajouté</div>');
+assert.ok(newEl, 'copie insérée');
+assert.ok(doc.querySelector('.copie'), 'copie présente dans le document');
+assert.equal(doc.querySelector('.copie').getAttribute('data-ed-idx') !== null, true,
+  'les textes de la copie sont re-marqués éditables');
+tr = LD.advanced.tree();
+assert.ok(tr.some(n => n.label.indexOf('.copie') !== -1), 'copie visible dans l arbre');
+
+/* 6. sérialisation : copie conservée, marqueurs retirés */
+const ser = LD.serialize();
+assert.ok(ser.indexOf('Un texte ajouté') !== -1, 'copie conservée à l export');
+assert.ok(ser.indexOf('data-ed-idx') === -1, 'sortie propre');
+assert.ok(ser.indexOf('ed-adv-box') === -1, 'cadres retirés');
+assert.ok(ser.indexOf('translate(5px,7px)') !== -1, 'déplacements conservés');
+
+console.log('OK — 6 groupes de tests éléments passés.');

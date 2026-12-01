@@ -41,6 +41,11 @@
 </header>
 
 <div id="ed-stage">
+  <aside id="ed-lib" hidden>
+    <div class="ed-panel-head"><strong data-i18n="lib-title">&Eacute;l&eacute;ments</strong><span id="ed-lib-count"></span></div>
+    <div class="ed-panel-tools"><button class="ed-btn" id="ed-btn-store" data-i18n="btn-store" disabled>Stocker la s&eacute;lection</button></div>
+    <div id="ed-lib-list" class="ed-panel-body"></div>
+  </aside>
   <div id="ed-empty">
     <div>
       <h2>Canvas - Editeur HTML</h2>
@@ -54,6 +59,14 @@
     </div>
   </div>
   <div id="ed-viewer" hidden><iframe id="ed-frame" title="Document"></iframe></div>
+  <aside id="ed-tree" hidden>
+    <div class="ed-panel-head"><strong data-i18n="tree-title">Structure</strong></div>
+    <div class="ed-panel-tools">
+      <button class="ed-btn" id="ed-btn-group" data-i18n="btn-group" hidden>Grouper</button>
+      <button class="ed-btn" id="ed-btn-ungroup" data-i18n="btn-ungroup" hidden>D&eacute;grouper</button>
+    </div>
+    <div id="ed-tree-list" class="ed-panel-body"></div>
+  </aside>
 </div>
 
 <div id="ed-dropzone"><div data-i18n="dropzone">D&eacute;poser le fichier HTML ici</div></div>
