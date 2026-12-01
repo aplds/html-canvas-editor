@@ -8,7 +8,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.2';
+  var VERSION = '1.3';
 
   /* résolu relativement au script (pas à la page) : fiable quel que soit le dossier */
   var INJECT_URL = new URL('inject.js',
@@ -309,22 +309,30 @@
       }
     });
 
-    /* dépôt glisser-déposer */
-    ['dragenter', 'dragover'].forEach(function (ev) {
-      document.addEventListener(ev, function (e) {
-        e.preventDefault();
-        $('ed-dropzone').classList.add('ed-on');
-      });
+    /* dépôt glisser-déposer : compteur pour éviter le clignotement quand
+       le curseur traverse les éléments, et relais depuis l'iframe */
+    var dragDepth = 0;
+    var dragShow = function () { $('ed-dropzone').classList.add('ed-on'); };
+    var dragHide = function () { dragDepth = 0; $('ed-dropzone').classList.remove('ed-on'); };
+    document.addEventListener('dragenter', function (e) {
+      e.preventDefault();
+      dragDepth++;
+      dragShow();
     });
-    ['dragleave', 'drop'].forEach(function (ev) {
-      document.addEventListener(ev, function (e) {
-        if (ev === 'drop') {
-          e.preventDefault();
-          var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-          if (f) { depositFile(f); }
-        }
-        $('ed-dropzone').classList.remove('ed-on');
-      });
+    document.addEventListener('dragover', function (e) {
+      e.preventDefault();
+      if (!dragDepth) { dragDepth = 1; }
+      dragShow();
+    });
+    document.addEventListener('dragleave', function () {
+      dragDepth = Math.max(0, dragDepth - 1);
+      if (!dragDepth) { dragHide(); }
+    });
+    document.addEventListener('drop', function (e) {
+      e.preventDefault();
+      dragHide();
+      var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (f) { depositFile(f); }
     });
 
     /* messages du module d'édition (iframe) */
@@ -332,6 +340,9 @@
       var m = e.data;
       if (!m || m.source !== 'ed-inject') { return; }
       if (m.kind === 'input') { markDirty(); }
+      else if (m.kind === 'drag-in') { dragShow(); }
+      else if (m.kind === 'drag-out') { dragHide(); }
+      else if (m.kind === 'file-drop' && m.file) { dragHide(); depositFile(m.file); }
       else if (m.kind === 'enter-blocked') { toast('Retour à la ligne verrouillé — mode texte seul.'); }
       else if (m.kind === 'marked') { updateStatus(); }
       else if (m.kind === 'ctrl-s') { exportHtml(false); }

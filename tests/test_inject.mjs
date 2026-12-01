@@ -62,4 +62,19 @@ const dom2 = charge(avecLock);
 assert.ok(!dom2.window.document.querySelector('.retenir h2').hasAttribute('data-ed-idx'),
   'data-ed-noedit verrouille le sous-arbre');
 
-console.log('OK — 6 groupes de tests passés (' + zones.length + ' zones détectées).');
+/* 7. relais du dépôt glisser-déposer vers le parent */
+{
+  const domD = charge(sample);
+  const wd = domD.window;
+  const got = [];
+  wd.addEventListener('message', function (m) { got.push(m.data); });
+  wd.document.dispatchEvent(new wd.Event('dragenter', { bubbles: true, cancelable: true }));
+  wd.document.dispatchEvent(new wd.Event('drop', { bubbles: true, cancelable: true }));
+  await new Promise(function (r) { setTimeout(r, 20); });
+  assert.ok(got.some(function (d) { return d && d.source === 'ed-inject' && d.kind === 'drag-in'; }),
+    'dragenter doit être relayé au parent');
+  assert.ok(got.some(function (d) { return d && d.source === 'ed-inject' && d.kind === 'drag-out'; }),
+    'drop doit être relayé au parent');
+}
+
+console.log('OK — 7 groupes de tests passés (' + zones.length + ' zones détectées).');

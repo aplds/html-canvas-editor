@@ -9,8 +9,9 @@ quel fichier HTML.
 
 Ouvrir <https://aplds.github.io/html-canvas-editor/>, puis :
 
-1. **Ouvrir un HTML** (ou glisser-déposer le fichier, ou « Essayer avec
-   l'exemple ») : le document est rendu dans un cadre dimensionné selon le
+1. **Ouvrir un HTML** (ou glisser-déposer le fichier n'importe où, y
+   compris sur le document affiché, ou « Essayer avec l'exemple ») : le
+   document est rendu dans un cadre dimensionné selon le
    format déclaré par le fichier (règle `@page`, conteneur `.page` /
    `.slide` à taille fixe, taille du document ; repli A4 portrait). Le
    cadrage s'adapte : portrait, paysage, 16:9…

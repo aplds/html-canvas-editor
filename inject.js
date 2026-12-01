@@ -433,7 +433,25 @@
     notify('input');
   }
 
-  function onDrop(e) { e.preventDefault(); } /* le dépôt de fichiers est géré par le parent */
+  /* dépôt glisser-déposer : les événements au-dessus de l'iframe ne
+     remontent pas au parent ; on relaie et on transfère le fichier. */
+  function onDrop(e) {
+    e.preventDefault();
+    var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if (f) {
+      try { window.parent.postMessage({ source: 'ed-inject', kind: 'file-drop', file: f }, '*'); }
+      catch (err) { /* silencieux */ }
+    }
+    notify('drag-out');
+  }
+  document.addEventListener('dragenter', function (e) {
+    e.preventDefault();
+    notify('drag-in');           /* le parent affiche sa zone de dépôt */
+  }, true);
+  document.addEventListener('dragover', function (e) { e.preventDefault(); }, true);
+  document.addEventListener('dragleave', function (e) {
+    if (!e.relatedTarget) { notify('drag-out'); }   /* sortie réelle du document */
+  }, true);
 
   function onInput(e) {
     var zone = e.target && e.target.closest && e.target.closest('.ed-zone');
