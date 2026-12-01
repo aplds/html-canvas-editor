@@ -1,7 +1,7 @@
 # AGENTS.md — html-canvas-editor
 
-Éditeur standalone de fichiers HTML et de Canvas Vibe (page GitHub Pages,
-aucun backend).
+Canvas - Editeur HTML : éditeur standalone de fichiers HTML et de Canvas
+Vibe (page GitHub Pages, aucun backend).
 
 ## Règles du dépôt
 

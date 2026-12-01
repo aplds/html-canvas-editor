@@ -1,4 +1,4 @@
-/* app.js — Éditeur de fichiers HTML et de Canvas Vibe (autonome).
+/* app.js — Canvas - Editeur HTML (autonome).
    Ouvre un fichier HTML autonome, permet d'en retoucher le texte dans le
    rendu (mode texte seul : structure verrouillée), propose un mode avancé
    optionnel (géométrie des éléments), respecte le format de page déclaré

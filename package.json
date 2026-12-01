@@ -1,7 +1,7 @@
 {
   "name": "html-canvas-editor",
   "version": "1.0.0",
-  "description": "Éditeur de fichiers HTML et de Canvas Vibe, standalone, édition texte seul, formats adaptatifs",
+  "description": "Canvas - Editeur HTML : éditeur standalone de fichiers HTML et de Canvas Vibe, texte seul par défaut, formats adaptatifs",
   "private": true,
   "type": "module",
   "scripts": {

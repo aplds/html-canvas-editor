@@ -1,4 +1,4 @@
-# Éditeur de fichiers HTML et de Canvas Vibe
+# Canvas - Editeur HTML
 
 Éditeur web **standalone** de fichiers HTML : ouvrir un fichier, corriger ou
 adapter ses textes, exporter le résultat. Conçu pour les documents produits
