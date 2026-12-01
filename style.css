@@ -47,10 +47,12 @@ body {
 /* ---- scène ---- */
 #ed-stage { flex: 1; min-height: 0; display: flex; }
 #ed-empty, #ed-viewer {
-  flex: 1; min-width: 0; display: flex; align-items: flex-start; justify-content: center;
+  flex: 1; min-width: 0; display: flex; align-items: flex-start;
   padding: 16px;
 }
-#ed-empty { align-items: center; text-align: center; color: #6b7280; }
+/* l'attribut hidden doit gagner sur display:flex */
+#ed-empty[hidden], #ed-viewer[hidden] { display: none; }
+#ed-empty { align-items: center; justify-content: center; text-align: center; color: #6b7280; }
 #ed-empty h2 { color: var(--ink); margin: 0 0 6px; font-size: 16px; }
 #ed-empty p { margin: 4px 0; max-width: 480px; }
 #ed-empty code { background: #eef1f5; padding: 1px 5px; border-radius: 4px; }
@@ -63,6 +65,9 @@ body {
 }
 #ed-frame {
   width: 794px; min-height: 1124px;
+  /* centrage par marges auto : contrairement a justify-content:center,
+     un debordement reste accessible au defilement (pas de coupure a gauche) */
+  margin: 0 auto;
   background: #fff; border: 0;
   box-shadow: 0 2px 14px rgba(0,0,0,.18);
 }
