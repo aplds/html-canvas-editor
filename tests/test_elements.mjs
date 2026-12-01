@@ -21,13 +21,25 @@ LD.advanced.setEnabled(true);
 const h1 = doc.querySelector('h1');
 const carte = doc.querySelector('.carte');
 const p = doc.querySelector('.carte p');
-LD.advanced.select(h1);
 let tr = LD.advanced.tree();
-assert.ok(tr.length > 10, 'arbre rempli (' + tr.length + ' nœuds)');
-const h1n = tr.find(n => n.tag === 'h1');
-assert.ok(h1n, 'nœud h1 présent');
-assert.equal(h1n.sel, true, 'sélection visible dans l arbre');
-assert.ok(tr.some(n => n.depth >= 1), 'profondeurs imbriquées présentes');
+assert.ok(tr.length >= 1, 'racine présente (' + tr.length + ' ligne)');
+assert.ok(tr.every(n => n.depth === 0), 'tout est plié par défaut (racines seules)');
+assert.ok(tr.some(n => n.kids && !n.open), 'des racines ont des enfants à déplier');
+/* la sélection déplie automatiquement le chemin vers l élément */
+LD.advanced.select(p);
+tr = LD.advanced.tree();
+assert.ok(tr.some(n => n.depth >= 1 && n.sel), 'sélection visible : le chemin se déplie');
+LD.advanced.select(h1);
+const h1n = LD.advanced.tree().find(n => n.tag === 'h1');
+assert.ok(h1n && h1n.sel, 'sélection visible dans l arbre');
+/* pliage explicite d un conteneur */
+const nOpen = LD.advanced.tree().filter(n => n.tag === 'p').length;
+LD.advanced.fold(carte, false);
+const nClosed = LD.advanced.tree().filter(n => n.tag === 'p').length;
+assert.ok(nOpen > nClosed, 'replier masque les descendants');
+LD.advanced.fold(carte, true);
+assert.equal(LD.advanced.tree().filter(n => n.tag === 'p').length, nOpen,
+  'déplier restaure les descendants');
 
 /* 1b. noms amicaux : i18n envoyée par la page, libellés traduits, renommage */
 w.postMessage({ source: 'ed-app', kind: 'set-i18n',
@@ -35,6 +47,7 @@ w.postMessage({ source: 'ed-app', kind: 'set-i18n',
   names: { _default: 'Bloc', _children: 'éléments',
     h1: 'Titre principal', p: 'Paragraphe', div: 'Bloc', img: 'Image' } }, '*');
 await new Promise(r => setTimeout(r, 20));     /* postMessage vers soi-même est asynchrone */
+LD.advanced.expandAll();                       /* tout déplier pour les assertions globales */
 tr = LD.advanced.tree();
 assert.equal(tr.find(n => n.tag === 'h1').name, 'Titre principal', 'nom amical du h1');
 const paras = tr.filter(n => n.tag === 'p');
@@ -126,4 +139,4 @@ const avant = doc.querySelectorAll('.carte').length;
 LD.advanced.remove(doc.querySelector('.copie'));
 assert.ok(!doc.querySelector('.copie'), 'copie supprimée');
 
-console.log('OK — 10 groupes de tests éléments passés.');
+console.log('OK — 10 groupes de tests éléments passés (arbre pliable inclus).');

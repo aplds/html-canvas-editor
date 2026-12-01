@@ -466,50 +466,76 @@
 
   /* ---------- arbre structurel ---------- */
 
-  /* nœuds de l'arbre : noms amicaux (traduits), numérotés si doublons,
+  /* arbre pliable : tout est plié par défaut ; ne se déplient que les
+     branches ouvertes explicitement (ou révélées par la sélection).
+     État de session, jamais exporté. */
+  var openSet = new WeakSet();
+  function treeKids(el) {
+    var out = [];
+    for (var i = 0; i < el.children.length; i++) {
+      var c = el.children[i];
+      if (c.hasAttribute('data-ed-injected')) { continue; }
+      if (c.matches && c.matches(NOS)) { continue; }
+      out.push(c);
+    }
+    return out;
+  }
+  /* sélectionner un élément dans la page déplie le chemin qui y mène */
+  function revealSel() {
+    advSelArr.forEach(function (el) {
+      var p = el && el.parentElement;
+      while (p && p !== document.body) {
+        if (!p.hasAttribute('data-ed-injected') && !(p.matches && p.matches(NOS))) {
+          openSet.add(p);
+        }
+        p = p.parentElement;
+      }
+    });
+  }
+
+  /* nœuds de l'arbre : noms amicaux (traduits), numérotés si doublons
+     (numérotation stable sur tout le document, indépendante du pliage),
      nom personnalisé prioritaire, aperçu du contenu en second */
   function buildTreeNodes() {
-    var els = [];
+    var counts = {}, seen = {}, number = new WeakMap();
     var all = document.body.querySelectorAll('*');
     for (var i = 0; i < all.length; i++) {
       var el = all[i];
-      if (el.hasAttribute('data-ed-injected')) { continue; }
-      if (el.matches(NOS)) { continue; }
-      els.push(el);
+      if (el.hasAttribute('data-ed-injected') || el.matches(NOS) || nameMap.has(el)) { continue; }
+      var b = NAMES[el.tagName.toLowerCase()] || NAME_DEFAULT;
+      counts[b] = (counts[b] || 0) + 1;
     }
-    treeEls = els;
-    var counts = {};
-    els.forEach(function (e2) {
-      if (!nameMap.has(e2)) {
-        var b = NAMES[e2.tagName.toLowerCase()] || NAME_DEFAULT;
-        counts[b] = (counts[b] || 0) + 1;
-      }
-    });
-    var seen = {};
-    return els.map(function (e2) {
-      var d = 0, p = e2.parentElement;
-      while (p && p !== document.body) {
-        if (!p.hasAttribute('data-ed-injected') && !(p.matches && p.matches(NOS))) { d++; }
-        p = p.parentElement;
-      }
-      var g = memberGroup.get(e2);
-      var custom = nameMap.has(e2);
-      var nm;
-      if (custom) {
-        nm = nameMap.get(e2);
-      } else {
-        var b = NAMES[e2.tagName.toLowerCase()] || NAME_DEFAULT;
-        seen[b] = (seen[b] || 0) + 1;
-        nm = counts[b] > 1 ? b + ' ' + seen[b] : b;
-      }
+    for (var j = 0; j < all.length; j++) {
+      var e1 = all[j];
+      if (e1.hasAttribute('data-ed-injected') || e1.matches(NOS) || nameMap.has(e1)) { continue; }
+      var b1 = NAMES[e1.tagName.toLowerCase()] || NAME_DEFAULT;
+      seen[b1] = (seen[b1] || 0) + 1;
+      number.set(e1, counts[b1] > 1 ? b1 + ' ' + seen[b1] : b1);
+    }
+    revealSel();
+    var rows = [];
+    (function walk(parent, depth) {
+      treeKids(parent).forEach(function (c) {
+        rows.push({ e: c, d: depth });
+        if (openSet.has(c)) { walk(c, depth + 1); }
+      });
+    })(document.body, 0);
+    treeEls = rows.map(function (r) { return r.e; });
+    return rows.map(function (r) {
+      var e = r.e;
+      var g = memberGroup.get(e);
+      var custom = nameMap.has(e);
       return {
-        tag: e2.tagName.toLowerCase(),
-        name: nm,
+        tag: e.tagName.toLowerCase(),
+        name: custom ? nameMap.get(e)
+          : (number.get(e) || NAMES[e.tagName.toLowerCase()] || NAME_DEFAULT),
         custom: custom,
-        hint: hintOf(e2),
-        depth: d,
-        locked: lockedSet.has(e2),
-        sel: advSelArr.indexOf(e2) !== -1,
+        hint: hintOf(e),
+        depth: r.d,
+        kids: treeKids(e).length > 0,
+        open: openSet.has(e),
+        locked: lockedSet.has(e),
+        sel: advSelArr.indexOf(e) !== -1,
         group: g ? g.id : 0
       };
     });
@@ -829,6 +855,14 @@
     else if (m.kind === 'delete-node') { deleteEl(treeEls[m.index]); }
     else if (m.kind === 'reset-node') { resetElement(treeEls[m.index]); }
     else if (m.kind === 'rename-node') { renameEl(treeEls[m.index], m.name); }
+    else if (m.kind === 'toggle-fold') {
+      var fe = treeEls[m.index];
+      if (fe) {
+        if (openSet.has(fe)) { openSet.delete(fe); }
+        else { openSet.add(fe); }
+        treeChanged();
+      }
+    }
     else if (m.kind === 'set-i18n') {
       if (m.labels) {
         ['reset', 'lock', 'unlock', 'del'].forEach(function (k) {
@@ -1016,6 +1050,19 @@
       isLocked: isLocked,
       tree: buildTreeNodes,
       rename: renameEl,
+      /* pliage : fold(el, true|false) force l'état, expandAll() déplie tout */
+      fold: function (el, open) {
+        if (!el || el === document.body) { return false; }
+        if (open) { openSet.add(el); } else { openSet.delete(el); }
+        treeChanged();
+        return true;
+      },
+      expandAll: function () {
+        document.body.querySelectorAll('*').forEach(function (el) {
+          openSet.add(el);
+        });
+        treeChanged();
+      },
       insertElement: insertElementHtml,
       snapshot: snapshotEl,
       /* re-marquage public (après insertion, le parent peut rafraîchir) */

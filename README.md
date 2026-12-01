@@ -75,7 +75,10 @@ Visible uniquement en mode avancé.
 - **Structure** : arbre du document ouvert. Les éléments portent des
   **noms amicaux** (Titre principal, Paragraphe, Image…), numérotés en
   cas de doublons, suivis d'un aperçu discret (extrait de texte ou
-  nombre d'enfants). Cliquer une ligne sélectionne l'élément dans la page
+  nombre d'enfants). Les branches sont **pliables** et tout est
+  **plié par défaut** : le chevron d'une ligne déplie ou replie ses
+  enfants, et sélectionner un élément dans la page déplie
+  automatiquement le chemin qui y mène. Cliquer une ligne sélectionne l'élément dans la page
   (et l'y fait défiler) ; l'élément sélectionné dans la page apparaît en
   surbrillance dans l'arbre ; **double-clic sur une ligne** (ou entrée
   **Renommer…** du menu contextuel) renomme l'élément ; le cadenas

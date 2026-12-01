@@ -107,6 +107,14 @@ body {
   border: 1px solid var(--accent); border-radius: 3px;
   background: var(--panel); color: var(--ink); padding: 0 3px; line-height: 1.4;
 }
+/* chevron de pliage : largeur fixe pour aligner les feuilles */
+.ed-tree-fold {
+  flex: none; width: 13px; border: 0; background: none;
+  font-size: 9px; padding: 0; line-height: 1.2;
+  color: var(--muted); cursor: default;
+}
+.ed-tree-fold:not(.ed-tree-leaf) { cursor: pointer; }
+.ed-tree-fold:not(.ed-tree-leaf):hover { color: var(--ink); }
 .ed-tree-badge { font-weight: 700; color: #e8590c; font-size: 10px; }
 .ed-tree-badge.ed-hide { display: none; }
 .ed-tree-lock {

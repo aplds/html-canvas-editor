@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.8';
+  var VERSION = '1.9';
 
   /* résolu relativement au script (pas à la page) : fiable quel que soit le dossier */
   var INJECT_URL = new URL('inject.js',
@@ -92,7 +92,8 @@
       'ctx-unlock': 'Déverrouiller',
       'ctx-del': 'Supprimer',
       'ctx-rename': 'Renommer\u2026',
-      'tree-rename-t': 'Double-cliquez pour renommer l\u2019élément'
+      'tree-rename-t': 'Double-cliquez pour renommer l\u2019élément',
+      'tree-fold-t': 'Déplier / replier la branche'
     },
     en: {
       'btn-open': 'Open an HTML file',
@@ -166,7 +167,8 @@
       'ctx-unlock': 'Unlock',
       'ctx-del': 'Delete',
       'ctx-rename': 'Rename\u2026',
-      'tree-rename-t': 'Double-click to rename the element'
+      'tree-rename-t': 'Double-click to rename the element',
+      'tree-fold-t': 'Expand / collapse the branch'
     }
   };
 
@@ -613,6 +615,18 @@
       row.className = 'ed-tree-row' + (n.sel ? ' ed-tree-on' : '') +
         (n.locked ? ' ed-tree-lock' : '');
       row.style.paddingLeft = (8 + n.depth * 14) + 'px';
+      var fo = document.createElement('button');
+      fo.className = 'ed-tree-fold' + (n.kids ? '' : ' ed-tree-leaf');
+      fo.type = 'button';
+      fo.textContent = n.kids ? (n.open ? '\u25BE' : '\u25B8') : '\u00A0';
+      if (n.kids) {
+        fo.title = t('tree-fold-t');
+        fo.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          postToDoc({ kind: 'toggle-fold', index: i });
+        });
+        fo.addEventListener('dblclick', function (ev) { ev.stopPropagation(); });
+      }
       var gl = document.createElement('span');
       gl.className = 'ed-tree-badge' + (n.group ? '' : ' ed-hide');
       gl.textContent = 'G';
@@ -652,8 +666,8 @@
         ev.preventDefault();
         startRename(i);
       });
-      row.appendChild(gl); row.appendChild(lab); row.appendChild(hint);
-      row.appendChild(lk); row.appendChild(dl);
+      row.appendChild(fo); row.appendChild(gl); row.appendChild(lab);
+      row.appendChild(hint); row.appendChild(lk); row.appendChild(dl);
       list.appendChild(row);
     });
     /* suivre la sélection : la ligne active reste visible */
