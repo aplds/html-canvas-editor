@@ -39,6 +39,7 @@ body {
 .ed-btn:hover:not(:disabled) { border-color: #9aa4b2; background: #f1f3f6; }
 .ed-btn:disabled { opacity: .45; cursor: default; }
 .ed-primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.ed-btn[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
 .ed-primary:hover:not(:disabled) { background: #0b5ed7; }
 .ed-zoom { padding: 4px 8px; }
 #ed-zoom-label { font-size: 11px; color: #6b7280; min-width: 34px; text-align: center; }

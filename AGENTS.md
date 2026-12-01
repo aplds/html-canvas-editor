@@ -11,8 +11,10 @@ aucun backend).
   comme un éditeur de fichiers HTML générique.
 - **Aucune donnée** : le site n'envoie rien et ne stocke rien ; le dépôt ne
   contient que du code, l'exemple intégré et les tests.
-- **Mode texte seul** : l'édition se limite aux textes, par conception ;
-  ne pas ajouter d'édition de structure ou de style.
+- **Mode texte seul par défaut** ; le mode « Avancé » (opt-in) se limite à
+  la géométrie des éléments (déplacer, redimensionner, supprimer) via des
+  styles inline. Ne pas étendre à une édition de structure ou de style
+  générale.
 - **Formats adaptatifs** : tout changement d'affichage doit respecter la
   détection de format (`inject.js` : `parsePageSize` / `pageFormat`).
 

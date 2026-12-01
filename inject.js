@@ -1,6 +1,8 @@
 /* inject.js — script d'édition injecté dans le document rendu (iframe).
-   Mode « texte seul » : seules les zones de texte deviennent éditables,
-   la structure (blocs, styles, images, liens) est verrouillée.
+   Mode « texte seul » par défaut : seules les zones de texte deviennent
+   éditables, la structure (blocs, styles, images, liens) est verrouillée.
+   Mode « avancé » optionnel : sélection, déplacement, redimensionnement,
+   suppression d'éléments (styles inline, conservés à l'export).
    Tout élément ajouté porte data-ed-injected / data-ed-idx et est retiré à
    la sérialisation. Détecte aussi le format de page déclaré par le fichier. */
 (function () {
@@ -11,6 +13,7 @@
     'table,thead,tbody,tfoot,tr,td,th,h1,h2,h3,h4,h5,h6,figure,figcaption,' +
     'blockquote,pre,form,fieldset,details,summary,address,button,label,select,input,textarea';
   var SKIP = 'script,style,noscript,svg,title,meta,link,head';
+  var NOS = 'script,style,noscript,meta,title,link,head';
 
   var zones = [];
   var originals = [];
@@ -60,7 +63,7 @@
       if (!el.textContent || !el.textContent.trim()) { continue; }
       if (el.textContent.indexOf(MENTION) !== -1) { continue; } /* mention verrouillée */
       el.setAttribute('data-ed-idx', String(zones.length));
-      el.setAttribute('contenteditable', fallback ? 'true' : 'plaintext-only');
+      el.setAttribute('contenteditable', zoneMode());
       hadClass.push(el.hasAttribute('class'));
       el.classList.add('ed-zone');
       zones.push(el);
@@ -70,6 +73,12 @@
     document.body.classList.add('ed-editing');
     skeleton = computeSkeleton();
     notify('marked', { count: zones.length });
+  }
+
+  /* mode d'édition d'une zone selon l'état courant */
+  function zoneMode() {
+    if (advOn) { return 'false'; }
+    return fallback ? 'true' : 'plaintext-only';
   }
 
   /* ---------- format de page ---------- */
@@ -166,19 +175,244 @@
     catch (e) { /* silencieux */ }
   }
 
+  /* ---------- mode avancé (optionnel) ---------- */
+
+  var advOn = false;        /* activé depuis le parent */
+  var advDirty = false;    /* au moins une mutation avancée */
+  var advSel = null;       /* élément sélectionné */
+  var advBox = null;       /* cadre de sélection (data-ed-injected) */
+  var advHandle = null;    /* poignée de redimensionnement */
+  var advStyle = null;    /* feuille de style du mode (data-ed-injected) */
+  var advMap = new WeakMap(); /* el -> { tx, ty, orig } : translation ajoutée */
+  var dragging = null;     /* glissement en cours { mode, el, sx, sy, st, w, h, moved } */
+
+  function advEnsureStyle() {
+    if (advStyle && advStyle.isConnected) { return; }
+    advStyle = document.createElement('style');
+    advStyle.setAttribute('data-ed-injected', '1');
+    advStyle.textContent =
+      '.ed-advanced .ed-zone{cursor:default}' +
+      '.ed-adv-box{position:absolute;border:1.5px dashed #e8590c;pointer-events:none;z-index:2147483646}' +
+      '.ed-adv-handle{position:absolute;width:12px;height:12px;right:-7px;bottom:-7px;' +
+        'background:#fff;border:1.5px solid #e8590c;border-radius:2px;' +
+        'pointer-events:auto;cursor:nwse-resize}' +
+      '.ed-adv-dragging{user-select:none;-webkit-user-select:none;cursor:grabbing}';
+    document.head.appendChild(advStyle);
+  }
+
+  /* état de translation d'un élément (créé au premier déplacement) */
+  function advStateOf(el) {
+    var st = advMap.get(el);
+    if (!st) {
+      var inline = (el.style && el.style.transform) || '';
+      var comp = '';
+      try { comp = getComputedStyle(el).transform || ''; } catch (e) { /* jsdom */ }
+      st = { tx: 0, ty: 0, orig: inline || (comp && comp !== 'none' ? comp : '') };
+      advMap.set(el, st);
+    }
+    return st;
+  }
+  function advApply(el) {
+    var st = advMap.get(el);
+    el.style.transform = (st.orig ? st.orig + ' ' : '') +
+      'translate(' + st.tx + 'px,' + st.ty + 'px)';
+    advDirty = true;
+    advPlace();
+  }
+  function advMoveBy(el, dx, dy) {
+    if (!el) { return; }
+    var st = advStateOf(el);
+    st.tx += dx; st.ty += dy;
+    advApply(el);
+  }
+  function advResize(el, w, h) {
+    if (!el) { return; }
+    el.style.width = Math.max(8, Math.round(w)) + 'px';
+    el.style.height = Math.max(8, Math.round(h)) + 'px';
+    advDirty = true;
+    advPlace();
+  }
+  function advRemove(el) {
+    if (!el || !el.parentNode) { return; }
+    el.parentNode.removeChild(el);
+    if (advSel === el) { advSelect(null); }
+    advDirty = true;
+  }
+
+  /* cadre de sélection + poignée, ajoutés au document (nettoyés à l'export) */
+  function advOverlay() {
+    if (!advBox || !advBox.isConnected) {
+      advBox = document.createElement('div');
+      advBox.setAttribute('data-ed-injected', '1');
+      advBox.className = 'ed-adv-box';
+      advHandle = document.createElement('div');
+      advHandle.setAttribute('data-ed-injected', '1');
+      advHandle.className = 'ed-adv-handle';
+      advBox.appendChild(advHandle);
+      document.body.appendChild(advBox);
+    }
+    return advBox;
+  }
+  /* repositionne le cadre sur l'élément sélectionné */
+  function advPlace() {
+    if (!advSel || !advOn) {
+      if (advBox) { advBox.style.display = 'none'; }
+      return;
+    }
+    var b = advOverlay();
+    var r = advSel.getBoundingClientRect();
+    var sx = window.scrollX || window.pageXOffset || 0;
+    var sy = window.scrollY || window.pageYOffset || 0;
+    b.style.display = 'block';
+    b.style.left = (r.left + sx) + 'px';
+    b.style.top = (r.top + sy) + 'px';
+    b.style.width = r.width + 'px';
+    b.style.height = r.height + 'px';
+  }
+
+  function advSelect(el) {
+    if (!advOn) { advSel = null; advPlace(); return; }
+    if (el && (el === document.body || el === document.documentElement ||
+        (el.matches && el.matches(NOS)))) { el = null; }
+    if (el && el.closest && el.closest('[data-ed-injected]')) { return; }
+    advSel = el || null;
+    advPlace();
+  }
+
+  /* double-clic : édition ponctuelle d'une zone en mode avancé */
+  function advEditZone(z) {
+    var mode = fallback ? 'true' : 'plaintext-only';
+    z.setAttribute('contenteditable', mode);
+    z.focus();
+    try {
+      var rg = document.createRange();
+      rg.selectNodeContents(z);
+      rg.collapse(false);
+      var s = window.getSelection();
+      s.removeAllRanges(); s.addRange(rg);
+    } catch (e) { /* jsdom */ }
+    z.addEventListener('blur', function onbl() {
+      z.setAttribute('contenteditable', 'false');
+      z.removeEventListener('blur', onbl);
+    });
+  }
+  function advEditing() {
+    var a = document.activeElement;
+    return !!(a && a.isContentEditable);
+  }
+
+  function setAdvanced(on) {
+    advOn = !!on;
+    if (advOn) { advEnsureStyle(); }
+    document.body.classList.toggle('ed-advanced', advOn);
+    zones.forEach(function (z) { z.setAttribute('contenteditable', zoneMode()); });
+    if (!advOn) { advSelect(null); }
+    notify('advanced', { on: advOn });
+  }
+
+  /* souris : sélection + glissement (capture) */
+  document.addEventListener('mousedown', function (e) {
+    if (!advOn) { return; }
+    /* poignée : redimensionnement, géré ici avant la sélection */
+    if (e.target && e.target.closest && e.target.closest('.ed-adv-handle')) {
+      e.preventDefault();
+      if (!advSel) { return; }
+      var r0 = advSel.getBoundingClientRect();
+      dragging = { mode: 'resize', el: advSel, sx: e.clientX, sy: e.clientY,
+        w: r0.width, h: r0.height, moved: false };
+      document.body.classList.add('ed-adv-dragging');
+      return;
+    }
+    if (e.target && e.target.closest && e.target.closest('[data-ed-injected]')) { return; }
+    var t = e.target;
+    if (!t || t === document.body || t === document.documentElement) {
+      advSelect(null);
+      return;
+    }
+    e.preventDefault();               /* ni focus, ni curseur texte */
+    advSelect(t);
+    dragging = { mode: 'move', el: t, sx: e.clientX, sy: e.clientY,
+      st: { tx: advStateOf(t).tx, ty: advStateOf(t).ty }, moved: false };
+    document.body.classList.add('ed-adv-dragging');
+  }, true);
+
+  document.addEventListener('mousemove', function (e) {
+    if (!dragging) { return; }
+    var dx = e.clientX - dragging.sx;
+    var dy = e.clientY - dragging.sy;
+    if (dragging.mode === 'resize') {
+      dragging.moved = true;
+      advResize(dragging.el, dragging.w + dx, dragging.h + dy);
+    } else {
+      var st = advMap.get(dragging.el);
+      if (st) {
+        if (dx || dy) { dragging.moved = true; }
+        st.tx = dragging.st.tx + dx;
+        st.ty = dragging.st.ty + dy;
+        advApply(dragging.el);
+      }
+    }
+  });
+  document.addEventListener('mouseup', function () {
+    if (!dragging) { return; }
+    document.body.classList.remove('ed-adv-dragging');
+    if (dragging.moved) { notify('input'); }   /* une mutation avance l'état */
+    dragging = null;
+  });
+
+  document.addEventListener('dblclick', function (e) {
+    if (!advOn) { return; }
+    var z = e.target && e.target.closest && e.target.closest('.ed-zone');
+    if (z) { e.preventDefault(); advEditZone(z); }
+  }, true);
+
+  window.addEventListener('resize', advPlace);
+  window.addEventListener('scroll', advPlace, true);
+
+  /* consignes du parent */
+  window.addEventListener('message', function (e) {
+    var m = e.data;
+    if (!m || m.source !== 'ed-app') { return; }
+    if (m.kind === 'set-advanced') { setAdvanced(!!m.on); }
+  });
+
   /* ---------- événements ---------- */
 
   function onKeydown(e) {
+    if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S')) {
+      e.preventDefault();
+      notify('ctrl-s');       /* l'éditeur exporte le fichier */
+      return;
+    }
+    if ((e.ctrlKey || e.metaKey) && (e.key === 'p' || e.key === 'P')) {
+      e.preventDefault();
+      notify('ctrl-p');        /* l'éditeur prépare l'export PDF */
+      return;
+    }
+    /* mode avancé : géométrie au clavier (hors édition de texte) */
+    if (advOn && advSel && !advEditing()) {
+      if (e.key === 'Delete' || e.key === 'Backspace') {
+        e.preventDefault();
+        advRemove(advSel);
+        notify('input');
+        return;
+      }
+      if (e.key === 'Escape') { advSelect(null); return; }
+      var step = e.shiftKey ? 10 : 1;
+      var moves = { ArrowLeft: [-step, 0], ArrowRight: [step, 0],
+        ArrowUp: [0, -step], ArrowDown: [0, step] };
+      if (moves[e.key]) {
+        e.preventDefault();
+        advMoveBy(advSel, moves[e.key][0], moves[e.key][1]);
+        notify('input');
+        return;
+      }
+    }
     var zone = e.target && e.target.closest && e.target.closest('.ed-zone');
     if (!zone) { return; }
     if (e.key === 'Enter') {
       e.preventDefault();
       notify('enter-blocked');
-      return;
-    }
-    if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S')) {
-      e.preventDefault();
-      notify('ctrl-s');       /* l'éditeur exporte le fichier */
       return;
     }
     /* Ctrl+Z / Ctrl+Y / Ctrl+Maj+Z : annulation et rétablissement natifs,
@@ -222,6 +456,7 @@
     var body = clone.querySelector('body');
     if (body) {
       body.classList.remove('ed-editing');
+      body.classList.remove('ed-advanced');
       if (!bodyHadClass && body.getAttribute('class') === '') { body.removeAttribute('class'); }
     }
     var dt = '<!DOCTYPE html>';
@@ -229,7 +464,8 @@
     return dt + '\n' + clone.outerHTML;
   }
 
-  /* Vrai si la structure (tags/classes) a dérivé depuis le marquage. */
+  /* Vrai si la structure (tags/classes) a dérivé depuis le marquage.
+     En mode avancé, l'utilisateur peut délibérément modifier la structure. */
   function drift() { return computeSkeleton() !== skeleton; }
 
   function edited() {
@@ -237,7 +473,7 @@
     zones.forEach(function (z, i) { if (z.textContent !== originals[i]) { n++; } });
     return n;
   }
-  function isDirty() { return edited() > 0; }
+  function isDirty() { return edited() > 0 || advDirty; }
 
   document.addEventListener('keydown', onKeydown, true);
   document.addEventListener('paste', onPaste, true);
@@ -248,7 +484,17 @@
   window.LD = { mark: mark, remark: mark, serialize: serialize, drift: drift,
     isDirty: isDirty, edited: edited,
     pageFormat: pageFormat, parsePageSize: parsePageSize,
-    zoneCount: function () { return zones.length; } };
+    zoneCount: function () { return zones.length; },
+    advanced: {
+      setEnabled: setAdvanced,
+      enabled: function () { return advOn; },
+      select: advSelect,
+      selected: function () { return advSel; },
+      moveBy: advMoveBy,
+      resize: advResize,
+      remove: advRemove,
+      dirty: function () { return advDirty; }
+    } };
 
   mark();
 })();

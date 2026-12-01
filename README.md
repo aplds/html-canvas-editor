@@ -22,7 +22,31 @@ Ouvrir <https://aplds.github.io/html-canvas-editor/>, puis :
 4. **Exporter** (`Ctrl+S`) : télécharge le fichier HTML complet, avec les
    textes modifiés et *rien d'autre* — aucun attribut ni style ajouté, le
    fichier reste fidèle à l'original.
-5. **Annuler** : revenir au contenu du dernier export.
+5. **Exporter PDF** (`Ctrl+P`) : ouvre la boîte d'impression du navigateur ;
+   choisir **« Enregistrer au format PDF »**. Le format détecté du document
+   est imposé à la page (le PDF sort en A4, A4 paysage, 16:9… selon le
+   fichier), et le navigateur **embarque les polices réellement utilisées**,
+   y compris celles installées sur l'ordinateur : le PDF s'affiche à
+   l'identique partout.
+6. **Annuler** : revenir au contenu du dernier export.
+
+## Mode avancé (optionnel)
+
+Le bouton **Avancé** déverrouille la géométrie, pour réaligner une forme,
+redimensionner un bloc ou retirer un élément :
+
+- **clic** : sélectionner un élément (cadre orange) ; **Échap** :
+  désélectionner ;
+- **glisser** l'élément : le déplacer ; **poignée** en bas à droite du
+  cadre : le redimensionner ;
+- **flèches** : ajuster au pixel (`Maj` = pas de 10 px) ; **Suppr** :
+  retirer l'élément ;
+- **double-clic** sur un texte : l'éditer ponctuellement.
+
+Les modifications sont des styles inline, conservés à l'export HTML et
+dans le PDF. Par défaut l'outil reste en mode texte seul ; le mode avancé
+est un choix explicite, la structure modifiée est sous votre
+responsabilité.
 
 ## Caractéristiques
 
@@ -35,6 +59,8 @@ Ouvrir <https://aplds.github.io/html-canvas-editor/>, puis :
   marqueur, retiré à l'export ; la mention de pied de page éventuelle reste
   verrouillée, de même que les sous-arbres marqués `data-ed-noedit`.
 - **Exemple intégré** : bouton « Essayer avec l'exemple ».
+- **Export PDF** : impression navigateur, format du fichier respecté,
+  polices embarquées (visibles partout à l'identique).
 
 ## Développement
 
@@ -42,7 +68,7 @@ Dépôt : <https://github.com/aplds/html-canvas-editor>
 
 - `index.html`, `style.css`, `app.js` : l'éditeur.
 - `inject.js` : script injecté dans le document rendu (marquage des zones,
-  détection du format, sérialisation).
+  mode avancé, détection du format, sérialisation).
 - `demo/sample.html` : document d'exemple.
 - `tests/` : tests jsdom (`npm test`).
 

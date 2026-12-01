@@ -1,12 +1,14 @@
 /* app.js — Éditeur de fichiers HTML et de Canvas Vibe (autonome).
    Ouvre un fichier HTML autonome, permet d'en retoucher le texte dans le
-   rendu (mode texte seul : structure verrouillée), respecte le format de
-   page déclaré par le fichier, et exporte le résultat en .html.
+   rendu (mode texte seul : structure verrouillée), propose un mode avancé
+   optionnel (géométrie des éléments), respecte le format de page déclaré
+   par le fichier, exporte le résultat en .html ou prépare l'impression/PDF
+   (polices utilisées embarquées par le navigateur).
    Aucun serveur, aucune donnée ne quitte le navigateur. */
 (function () {
   'use strict';
 
-  var VERSION = '1.1';
+  var VERSION = '1.2';
 
   /* résolu relativement au script (pas à la page) : fiable quel que soit le dossier */
   var INJECT_URL = new URL('inject.js',
@@ -21,6 +23,8 @@
     dirty: false,
     zoom: 1,
     autoFit: true,
+    advanced: false,              /* mode avancé optionnel */
+    formatKnown: false,          /* un format de page a été détecté dans le fichier */
     renderedHtml: '',
     pageW: 794, pageH: 1123       /* format courant, adapté au fichier ouvert */
   };
@@ -76,6 +80,7 @@
           doc.body.appendChild(s);
           state.dirty = false;
           el.saveDot.hidden = true;
+          if (state.advanced) { postAdvanced(true); }   /* réactive après rechargement */
           adaptFormat();         /* le format du fichier s'applique ici */
           updateStatus();
         }).catch(function () { toast('Impossible de charger le module d\u2019édition.', 'err'); });
@@ -95,6 +100,12 @@
     var ld = frameLD();
     return ld ? ld.serialize() : state.renderedHtml;
   }
+  function postAdvanced(on) {
+    try {
+      el.frame.contentWindow.postMessage(
+        { source: 'ed-app', kind: 'set-advanced', on: !!on }, '*');
+    } catch (e) { /* silencieux */ }
+  }
 
   /* ---------- format de page ---------- */
 
@@ -107,12 +118,14 @@
     if (f && f.w > 100 && f.h > 100) {
       state.pageW = Math.round(f.w);
       state.pageH = Math.round(f.h);
+      state.formatKnown = true;
       el.frame.style.width = state.pageW + 'px';
       el.frame.style.minHeight = state.pageH + 'px';
       log('format : ' + state.pageW + '×' + state.pageH +
         (state.pageW > state.pageH ? ' (paysage)' : ' (portrait)'));
     } else {
       state.pageW = 794; state.pageH = 1123;
+      state.formatKnown = false;
       el.frame.style.width = '';
       el.frame.style.minHeight = '';
     }
@@ -189,6 +202,36 @@
     toast('Fichier exporté ✔');
   }
 
+  /* Export PDF : ouvre une copie propre du document dans un onglet et
+     déclenche l'impression. L'utilisateur choisit « Enregistrer au format
+     PDF » : le navigateur respecte le format @page imposé ci-dessous et
+     embarque les polices réellement utilisées (y compris les polices
+     installées sur l'ordinateur) dans le PDF produit. */
+  function exportPdf() {
+    var ld = frameLD();
+    var out = ld ? ld.serialize() : (state.savedHtml || state.fileHtml);
+    if (!out) { toast('Aucun document à exporter.', 'err'); return; }
+    if (state.formatKnown && !/@page/i.test(out)) {
+      /* le fichier ne déclare pas son format : on impose le format détecté */
+      out = out.replace(/<\/head>/i,
+        '<style data-ed-injected="1">@page { size: ' + state.pageW + 'px ' +
+        state.pageH + 'px; margin: 0; }</style></head>');
+    }
+    out = out.replace(/<\/body>/i,
+      '<script data-ed-injected="1">window.addEventListener("load",function(){' +
+      'setTimeout(function(){window.print();},450);});</script></body>');
+    var blob = new Blob([out], { type: 'text/html;charset=utf-8' });
+    var url = URL.createObjectURL(blob);
+    var w = window.open(url, '_blank');
+    if (!w) {
+      toast('Onglet bloqué — autorisez les popups.', 'err');
+      URL.revokeObjectURL(url);
+      return;
+    }
+    toast('Dans la boîte d\u2019impression, choisissez « Enregistrer au format PDF ». Polices et format conservés.');
+    setTimeout(function () { URL.revokeObjectURL(url); }, 120000);
+  }
+
   /* ---------- UI ---------- */
 
   function setStatus(s) { el.status.textContent = s; }
@@ -201,6 +244,7 @@
       parts.push('● non exporté');
     }
     parts.push('format ' + state.pageW + '×' + state.pageH);
+    if (state.advanced) { parts.push('mode avancé'); }
     setStatus(parts.join(' — '));
   }
   function updateHeader() {
@@ -224,27 +268,44 @@
     setZoom(w / state.pageW, false);
   }
 
+  /* mode avancé : déverrouille la géométrie dans le rendu */
+  function toggleAdvanced() {
+    state.advanced = !state.advanced;
+    el.btnAdv.setAttribute('aria-pressed', state.advanced ? 'true' : 'false');
+    postAdvanced(state.advanced);
+    if (state.advanced) {
+      toast('Mode avancé : cliquez un élément pour le sélectionner, glissez pour le déplacer, poignée pour redimensionner, flèches pour ajuster, Suppr pour retirer.');
+    }
+    updateStatus();
+  }
+
   function init() {
     log('v' + VERSION, 'demarrage');
     el.frame = $('ed-frame'); el.viewer = $('ed-viewer'); el.empty = $('ed-empty');
     el.docname = $('ed-docname'); el.status = $('ed-status');
     el.saveDot = $('ed-save-dot'); el.zoomLabel = $('ed-zoom-label');
+    el.btnAdv = $('ed-btn-adv');
 
     $('ed-btn-revert').addEventListener('click', revert);
     $('ed-btn-export').addEventListener('click', function () { exportHtml(false); });
+    $('ed-btn-pdf').addEventListener('click', exportPdf);
     $('ed-btn-tab').addEventListener('click', function () { exportHtml(true); });
     $('ed-btn-demo').addEventListener('click', loadDemo);
     $('ed-file').addEventListener('change', function (e) { depositFile(e.target.files[0]); e.target.value = ''; });
     $('ed-zoom-in').addEventListener('click', function () { setZoom(state.zoom + 0.1, true); });
     $('ed-zoom-out').addEventListener('click', function () { setZoom(state.zoom - 0.1, true); });
     $('ed-zoom-fit').addEventListener('click', function () { state.autoFit = true; fitZoom(); });
+    el.btnAdv.addEventListener('click', toggleAdvanced);
     window.addEventListener('resize', fitZoom);
 
-    /* Ctrl+S depuis la page : export (depuis le document, inject.js relaie) */
+    /* Ctrl+S : export HTML ; Ctrl+P : export PDF (depuis la page) */
     document.addEventListener('keydown', function (e) {
       if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S')) {
         e.preventDefault();
         exportHtml(false);
+      } else if ((e.ctrlKey || e.metaKey) && (e.key === 'p' || e.key === 'P')) {
+        e.preventDefault();
+        exportPdf();
       }
     });
 
@@ -274,6 +335,8 @@
       else if (m.kind === 'enter-blocked') { toast('Retour à la ligne verrouillé — mode texte seul.'); }
       else if (m.kind === 'marked') { updateStatus(); }
       else if (m.kind === 'ctrl-s') { exportHtml(false); }
+      else if (m.kind === 'ctrl-p') { exportPdf(); }
+      else if (m.kind === 'advanced') { updateStatus(); }
     });
 
     setZoom(1, false);
