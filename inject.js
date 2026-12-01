@@ -198,6 +198,26 @@
   /* arbre structurel partagé avec le parent */
   var treeEls = [];
 
+  /* noms amicaux : dictionnaire tag -> libellé envoyé par la page (i18n),
+     noms personnalisés par élément (session, jamais exportés) */
+  var NAMES = {};
+  var NAME_DEFAULT = 'Bloc';
+  var NAME_CHILDREN = '';
+  var nameMap = new WeakMap();
+  function renameEl(el, name) {
+    if (!el) { return; }
+    var v = (name || '').trim().slice(0, 60);
+    if (v) { nameMap.set(el, v); } else { nameMap.delete(el); }
+    treeChanged();
+  }
+  function hintOf(el) {
+    if (el.children.length) {
+      return el.children.length + (NAME_CHILDREN ? ' ' + NAME_CHILDREN : '');
+    }
+    var txt = (el.textContent || '').trim().replace(/\s+/g, ' ');
+    return txt.length > 34 ? txt.slice(0, 33) + '\u2026' : txt;
+  }
+
   function advEnsureStyle() {
     if (advStyle && advStyle.isConnected) { return; }
     advStyle = document.createElement('style');
@@ -360,6 +380,11 @@
   }
 
   function primarySel() { return advSelArr.length ? advSelArr[advSelArr.length - 1] : null; }
+  function friendlyLabel(el) {
+    if (!el) { return ''; }
+    if (nameMap.has(el)) { return nameMap.get(el); }
+    return NAMES[el.tagName.toLowerCase()] || NAME_DEFAULT;
+  }
   function advSelect(el) {
     if (!advOn) { advSelArr = []; escGroup = null; updateBoxes(); return; }
     if (!el || el === document.body || el === document.documentElement ||
@@ -434,52 +459,63 @@
       groupable: advSelArr.length > 1,
       inGroup: !!g,
       isGroup: selectionIsGroup(),
-      label: advSelArr.length ? nodeLabel(primarySel()) : ''
+      label: advSelArr.length ? friendlyLabel(primarySel()) : ''
     });
     treeChanged();
   }
 
   /* ---------- arbre structurel ---------- */
 
-  function nodeLabel(el) {
-    var s = el.tagName.toLowerCase();
-    if (el.id) { s += '#' + el.id; }
-    else if (el.className && typeof el.className === 'string') {
-      var c = el.className.replace(/\s+/g, ' ').split(' ')
-        .filter(function (x) { return x && x.indexOf('ed-') !== 0; })[0];
-      if (c) { s += '.' + c; }
-    }
-    if (!el.children.length) {
-      var txt = (el.textContent || '').trim().slice(0, 24);
-      if (txt) { s += '  \u00AB' + txt + '\u00BB'; }
-    }
-    return s;
-  }
-  function treeChanged() {
-    var nodes = [];
-    treeEls = [];
+  /* nœuds de l'arbre : noms amicaux (traduits), numérotés si doublons,
+     nom personnalisé prioritaire, aperçu du contenu en second */
+  function buildTreeNodes() {
+    var els = [];
     var all = document.body.querySelectorAll('*');
     for (var i = 0; i < all.length; i++) {
       var el = all[i];
       if (el.hasAttribute('data-ed-injected')) { continue; }
       if (el.matches(NOS)) { continue; }
-      var d = 0, p = el.parentElement;
+      els.push(el);
+    }
+    treeEls = els;
+    var counts = {};
+    els.forEach(function (e2) {
+      if (!nameMap.has(e2)) {
+        var b = NAMES[e2.tagName.toLowerCase()] || NAME_DEFAULT;
+        counts[b] = (counts[b] || 0) + 1;
+      }
+    });
+    var seen = {};
+    return els.map(function (e2) {
+      var d = 0, p = e2.parentElement;
       while (p && p !== document.body) {
         if (!p.hasAttribute('data-ed-injected') && !(p.matches && p.matches(NOS))) { d++; }
         p = p.parentElement;
       }
-      var g = memberGroup.get(el);
-      nodes.push({
-        tag: el.tagName.toLowerCase(),
-        label: nodeLabel(el),
+      var g = memberGroup.get(e2);
+      var custom = nameMap.has(e2);
+      var nm;
+      if (custom) {
+        nm = nameMap.get(e2);
+      } else {
+        var b = NAMES[e2.tagName.toLowerCase()] || NAME_DEFAULT;
+        seen[b] = (seen[b] || 0) + 1;
+        nm = counts[b] > 1 ? b + ' ' + seen[b] : b;
+      }
+      return {
+        tag: e2.tagName.toLowerCase(),
+        name: nm,
+        custom: custom,
+        hint: hintOf(e2),
         depth: d,
-        locked: lockedSet.has(el),
-        sel: advSelArr.indexOf(el) !== -1,
+        locked: lockedSet.has(e2),
+        sel: advSelArr.indexOf(e2) !== -1,
         group: g ? g.id : 0
-      });
-      treeEls.push(el);
-    }
-    notify('tree-changed', { nodes: nodes, selCount: advSelArr.length });
+      };
+    });
+  }
+  function treeChanged() {
+    notify('tree-changed', { nodes: buildTreeNodes(), selCount: advSelArr.length });
   }
 
   /* ---------- bibliothèque d'éléments ---------- */
@@ -792,16 +828,26 @@
     }
     else if (m.kind === 'delete-node') { deleteEl(treeEls[m.index]); }
     else if (m.kind === 'reset-node') { resetElement(treeEls[m.index]); }
-    else if (m.kind === 'set-ctx-labels') {
+    else if (m.kind === 'rename-node') { renameEl(treeEls[m.index], m.name); }
+    else if (m.kind === 'set-i18n') {
       if (m.labels) {
         ['reset', 'lock', 'unlock', 'del'].forEach(function (k) {
           if (m.labels[k]) { ctxLabels[k] = m.labels[k]; }
         });
       }
+      if (m.names) {
+        NAMES = {};
+        Object.keys(m.names).forEach(function (k) {
+          if (k === '_default') { NAME_DEFAULT = m.names[k]; }
+          else if (k === '_children') { NAME_CHILDREN = m.names[k]; }
+          else { NAMES[k] = m.names[k]; }
+        });
+        treeChanged();          /* les noms amicaux changent */
+      }
     }
     else if (m.kind === 'store-selection') {
       var p = primarySel();
-      notify('element-snapshot', { html: p ? snapshotEl(p) : null, label: p ? nodeLabel(p) : '' });
+      notify('element-snapshot', { html: p ? snapshotEl(p) : null, label: p ? friendlyLabel(p) : '' });
     }
     else if (m.kind === 'insert-element') { insertElementHtml(m.html); }
     else if (m.kind === 'tree-request') { treeChanged(); }
@@ -968,19 +1014,8 @@
       inGroup: function () { return advSelArr.length ? !!memberGroup.get(primarySel()) : false; },
       toggleLock: toggleLockEl,
       isLocked: isLocked,
-      tree: function () {
-        return treeEls.map(function (el, i) {
-          var d = 0, p = el.parentElement;
-          while (p && p !== document.body) {
-            if (!p.hasAttribute('data-ed-injected') && !(p.matches && p.matches(NOS))) { d++; }
-            p = p.parentElement;
-          }
-          var g = memberGroup.get(el);
-          return { tag: el.tagName.toLowerCase(), label: nodeLabel(el), depth: d,
-            locked: lockedSet.has(el), sel: advSelArr.indexOf(el) !== -1,
-            group: g ? g.id : 0 };
-        });
-      },
+      tree: buildTreeNodes,
+      rename: renameEl,
       insertElement: insertElementHtml,
       snapshot: snapshotEl,
       /* re-marquage public (après insertion, le parent peut rafraîchir) */

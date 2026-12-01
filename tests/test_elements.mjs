@@ -29,6 +29,30 @@ assert.ok(h1n, 'nœud h1 présent');
 assert.equal(h1n.sel, true, 'sélection visible dans l arbre');
 assert.ok(tr.some(n => n.depth >= 1), 'profondeurs imbriquées présentes');
 
+/* 1b. noms amicaux : i18n envoyée par la page, libellés traduits, renommage */
+w.postMessage({ source: 'ed-app', kind: 'set-i18n',
+  labels: { reset: 'Réinitialiser', lock: 'Verrouiller', unlock: 'Déverrouiller', del: 'Supprimer' },
+  names: { _default: 'Bloc', _children: 'éléments',
+    h1: 'Titre principal', p: 'Paragraphe', div: 'Bloc', img: 'Image' } }, '*');
+await new Promise(r => setTimeout(r, 20));     /* postMessage vers soi-même est asynchrone */
+tr = LD.advanced.tree();
+assert.equal(tr.find(n => n.tag === 'h1').name, 'Titre principal', 'nom amical du h1');
+const paras = tr.filter(n => n.tag === 'p');
+assert.ok(paras.length >= 1 && paras.every(n => /^Paragraphe( \d+)?$/.test(n.name)),
+  'libellés de paragraphes : ' + paras.map(n => n.name).join(', '));
+if (paras.length > 1) {
+  assert.ok(paras.some(n => n.name === 'Paragraphe 1'), 'doublons numérotés');
+}
+assert.ok(tr.some(n => /^\d+ éléments$/.test(n.hint)),
+  'conteneurs : nombre d enfants en aperçu');
+LD.advanced.rename(carte, 'Ma carte');
+tr = LD.advanced.tree();
+assert.ok(tr.some(n => n.name === 'Ma carte' && n.custom === true),
+  'nom personnalisé visible dans l arbre');
+LD.advanced.rename(carte, '');
+tr = LD.advanced.tree();
+assert.ok(!tr.some(n => n.name === 'Ma carte'), 'nom retiré, retour au libellé amical');
+
 /* 2. sélection multiple + déplacement ensemble */
 LD.advanced.selectSet([h1, carte]);
 assert.equal(LD.advanced.count(), 2, 'deux éléments sélectionnés');
@@ -68,7 +92,8 @@ assert.ok(doc.querySelector('.copie'), 'copie présente dans le document');
 assert.equal(doc.querySelector('.copie').getAttribute('data-ed-idx') !== null, true,
   'les textes de la copie sont re-marqués éditables');
 tr = LD.advanced.tree();
-assert.ok(tr.some(n => n.label.indexOf('.copie') !== -1), 'copie visible dans l arbre');
+assert.ok(tr.some(n => n.hint === 'Un texte ajouté'),
+  'copie visible dans l arbre (aperçu du texte)');
 
 /* 6. sérialisation : copie conservée, marqueurs retirés */
 const ser = LD.serialize();
@@ -101,4 +126,4 @@ const avant = doc.querySelectorAll('.carte').length;
 LD.advanced.remove(doc.querySelector('.copie'));
 assert.ok(!doc.querySelector('.copie'), 'copie supprimée');
 
-console.log('OK — 9 groupes de tests éléments passés.');
+console.log('OK — 10 groupes de tests éléments passés.');

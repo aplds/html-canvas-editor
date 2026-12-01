@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.7';
+  var VERSION = '1.8';
 
   /* résolu relativement au script (pas à la page) : fiable quel que soit le dossier */
   var INJECT_URL = new URL('inject.js',
@@ -90,7 +90,9 @@
       'ctx-reset': 'Réinitialiser l\u2019élément',
       'ctx-lock': 'Verrouiller',
       'ctx-unlock': 'Déverrouiller',
-      'ctx-del': 'Supprimer'
+      'ctx-del': 'Supprimer',
+      'ctx-rename': 'Renommer\u2026',
+      'tree-rename-t': 'Double-cliquez pour renommer l\u2019élément'
     },
     en: {
       'btn-open': 'Open an HTML file',
@@ -162,9 +164,54 @@
       'ctx-reset': 'Reset element',
       'ctx-lock': 'Lock',
       'ctx-unlock': 'Unlock',
-      'ctx-del': 'Delete'
+      'ctx-del': 'Delete',
+      'ctx-rename': 'Rename\u2026',
+      'tree-rename-t': 'Double-click to rename the element'
     }
   };
+
+  /* noms amicaux de l'arbre et de la bibliothèque, envoyés au document */
+  var NAMES = {
+    fr: { def: 'Bloc', children: 'éléments', tags: {
+      div: 'Bloc', span: 'Texte', p: 'Paragraphe',
+      h1: 'Titre principal', h2: 'Sous-titre',
+      h3: 'Titre', h4: 'Titre', h5: 'Titre', h6: 'Titre',
+      strong: 'Mise en valeur', em: 'Emphase', b: 'Mise en valeur', i: 'Emphase',
+      a: 'Lien', img: 'Image', figure: 'Illustration', figcaption: 'Légende',
+      ul: 'Liste', ol: 'Liste numérotée', li: 'Élément de liste',
+      table: 'Tableau', thead: 'En-tête du tableau', tbody: 'Corps du tableau',
+      tr: 'Ligne', td: 'Cellule', th: 'Cellule d\u2019en-tête',
+      header: 'Bandeau', footer: 'Pied de page', nav: 'Menu',
+      main: 'Contenu principal', section: 'Section', article: 'Article',
+      aside: 'Encart',
+      button: 'Bouton', label: 'Étiquette', input: 'Champ de saisie',
+      select: 'Liste déroulante', textarea: 'Zone de texte', form: 'Formulaire',
+      video: 'Vidéo', audio: 'Audio', iframe: 'Cadre intégré',
+      blockquote: 'Citation', pre: 'Texte préformaté', code: 'Code',
+      hr: 'Séparateur', br: 'Saut de ligne',
+      dl: 'Liste de définitions', dt: 'Terme', dd: 'Définition'
+    } },
+    en: { def: 'Block', children: 'elements', tags: {
+      div: 'Block', span: 'Text', p: 'Paragraph',
+      h1: 'Main title', h2: 'Subtitle',
+      h3: 'Title', h4: 'Title', h5: 'Title', h6: 'Title',
+      strong: 'Emphasis', em: 'Emphasis', b: 'Emphasis', i: 'Emphasis',
+      a: 'Link', img: 'Image', figure: 'Illustration', figcaption: 'Caption',
+      ul: 'List', ol: 'Numbered list', li: 'List item',
+      table: 'Table', thead: 'Table header', tbody: 'Table body',
+      tr: 'Row', td: 'Cell', th: 'Header cell',
+      header: 'Header', footer: 'Footer', nav: 'Menu',
+      main: 'Main content', section: 'Section', article: 'Article',
+      aside: 'Sidebar',
+      button: 'Button', label: 'Label', input: 'Input field',
+      select: 'Dropdown', textarea: 'Text area', form: 'Form',
+      video: 'Video', audio: 'Audio', iframe: 'Embedded frame',
+      blockquote: 'Quote', pre: 'Preformatted text', code: 'Code',
+      hr: 'Separator', br: 'Line break',
+      dl: 'Definitions', dt: 'Term', dd: 'Definition'
+    } }
+  };
+
   var STR = I18N.fr;
   function t(key) { return STR[key] || I18N.fr[key] || key; }
 
@@ -243,7 +290,7 @@
           state.dirty = false;
           el.saveDot.hidden = true;
           if (state.advanced) { postAdvanced(true); }   /* réactive après rechargement */
-          sendCtxLabels();       /* le menu contextuel suit la langue */
+          sendInjectI18n();       /* menu contextuel et noms amicaux suivent la langue */
           adaptFormat();         /* le format du fichier s'applique ici */
           updateStatus();
         }).catch(function () { toast(t('inject-missing'), 'err'); });
@@ -280,12 +327,18 @@
     el.lib.hidden = !show;
     el.tree.hidden = !show;
   }
-  /* libellés du menu contextuel du document rendu (traduits côté page) */
-  function sendCtxLabels() {
-    postToDoc({ kind: 'set-ctx-labels', labels: {
-      reset: t('ctx-reset'), lock: t('ctx-lock'),
-      unlock: t('ctx-unlock'), del: t('ctx-del')
-    } });
+  /* i18n du document rendu : libellés du menu contextuel + noms amicaux */
+  function sendInjectI18n() {
+    var nd = NAMES[state.lang];
+    var names = { _default: nd.def, _children: nd.children };
+    Object.keys(nd.tags).forEach(function (k) { names[k] = nd.tags[k]; });
+    postToDoc({ kind: 'set-i18n',
+      labels: {
+        reset: t('ctx-reset'), lock: t('ctx-lock'),
+        unlock: t('ctx-unlock'), del: t('ctx-del')
+      },
+      names: names
+    });
   }
 
   /* ---------- format de page ---------- */
@@ -478,7 +531,7 @@
     if (state.advanced) {
       toast(t('adv-hint'));
       postToDoc({ kind: 'tree-request' });
-      sendCtxLabels();
+      sendInjectI18n();
     }
     updateStatus();
   }
@@ -565,8 +618,12 @@
       gl.textContent = 'G';
       gl.title = t('group-t');
       var lab = document.createElement('span');
-      lab.className = 'ed-tree-label';
-      lab.textContent = n.label;
+      lab.className = 'ed-tree-name';
+      lab.textContent = n.name;
+      lab.title = t('tree-rename-t');
+      var hint = document.createElement('span');
+      hint.className = 'ed-tree-hint' + (n.hint ? '' : ' ed-hide');
+      hint.textContent = n.hint || '';
       var lk = document.createElement('button');
       lk.className = 'ed-tree-lock';
       lk.textContent = n.locked ? '\uD83D\uDD12' : '\uD83D\uDD13';
@@ -591,7 +648,12 @@
         postToDoc({ kind: 'select-node', index: i });
         showTreeCtx(i, ev.clientX, ev.clientY);
       });
-      row.appendChild(gl); row.appendChild(lab); row.appendChild(lk); row.appendChild(dl);
+      row.addEventListener('dblclick', function (ev) {
+        ev.preventDefault();
+        startRename(i);
+      });
+      row.appendChild(gl); row.appendChild(lab); row.appendChild(hint);
+      row.appendChild(lk); row.appendChild(dl);
       list.appendChild(row);
     });
     /* suivre la sélection : la ligne active reste visible */
@@ -612,6 +674,7 @@
     var m = document.createElement('div');
     m.id = 'ed-ctxmenu';
     var items = [
+      { label: t('ctx-rename'), fn: function () { startRename(index); } },
       { label: t('ctx-reset'), fn: function () { postToDoc({ kind: 'reset-node', index: index }); } },
       { label: n.locked ? t('ctx-unlock') : t('ctx-lock'),
         fn: function () { postToDoc({ kind: 'toggle-lock', index: index }); } },
@@ -632,6 +695,43 @@
     ctxEl = m;
   }
 
+  /* renommage inline d'une ligne de l'arbre (double-clic ou menu contextuel) */
+  function startRename(index) {
+    var row = el.treeList.children[index];
+    var node = lastTreeNodes[index];
+    if (!row || !node) { return; }
+    var span = row.querySelector('.ed-tree-name');
+    if (!span) { return; }
+    var input = document.createElement('input');
+    input.type = 'text';
+    input.className = 'ed-tree-edit';
+    input.value = node.custom ? node.name : '';
+    input.placeholder = node.custom ? '' : node.name;
+    input.maxLength = 60;
+    span.replaceWith(input);
+    input.focus();
+    if (input.select) { input.select(); }
+    var done = false;
+    function commit() {
+      if (done) { return; }
+      done = true;
+      var v = (input.value || '').trim();
+      postToDoc({ kind: 'rename-node', index: index, name: v });
+      postToDoc({ kind: 'tree-request' });   /* rafraîchit même si le nom ne change pas */
+    }
+    function cancel() {
+      if (done) { return; }
+      done = true;
+      postToDoc({ kind: 'tree-request' });   /* re-render sans renommer */
+    }
+    input.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter') { ev.preventDefault(); commit(); }
+      else if (ev.key === 'Escape') { ev.preventDefault(); cancel(); }
+      ev.stopPropagation();
+    });
+    input.addEventListener('blur', commit);
+  }
+
   /* ---------- langue / thème ---------- */
 
   function applyStatic() {
@@ -650,7 +750,7 @@
     applyStatic();
     renderLib();                  /* boutons dynamiques de la bibliothèque */
     if (state.renderedHtml) {
-      sendCtxLabels();            /* le menu contextuel suit la langue */
+      sendInjectI18n();           /* le menu contextuel suit la langue */
       updateStatus();
     } else { setStatus(t('ready')); }
     store('ed-lang', state.lang);

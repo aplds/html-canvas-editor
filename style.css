@@ -90,13 +90,22 @@ body {
 .ed-tree-row {
   display: flex; align-items: center; gap: 4px;
   padding: 2px 6px; font-size: 11px; cursor: pointer; border-radius: 4px;
-  font-family: ui-monospace, Consolas, Menlo, monospace;
 }
 .ed-tree-row:hover { background: #eef1f5; }
 .ed-tree-on { background: rgba(13,110,253,.16); }
-.ed-tree-label {
-  flex: 1; min-width: 0;
+/* nom amical + aperçu du contenu en retrait */
+.ed-tree-name {
+  flex: 0 1 auto; min-width: 0; font-weight: 600;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.ed-tree-hint {
+  flex: 1; min-width: 0; font-size: 10px; color: var(--muted);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.ed-tree-edit {
+  flex: 0 1 auto; width: 96px; font-size: 11px; font-weight: 600;
+  border: 1px solid var(--accent); border-radius: 3px;
+  background: var(--panel); color: var(--ink); padding: 0 3px; line-height: 1.4;
 }
 .ed-tree-badge { font-weight: 700; color: #e8590c; font-size: 10px; }
 .ed-tree-badge.ed-hide { display: none; }

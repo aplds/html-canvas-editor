@@ -72,16 +72,22 @@ Visible uniquement en mode avancé.
   chaque élément stocké peut être réinséré comme copie dans n'importe quel
   document (« Insérer », placé après la sélection courante). La
   bibliothèque reste dans le ``localStorage`` du navigateur.
-- **Structure** : arbre du document ouvert. Cliquer une ligne sélectionne
-  l'élément dans la page (et l'y fait défiler) ; l'élément sélectionné
-  dans la page apparaît en surbrillance dans l'arbre ; le cadenas
+- **Structure** : arbre du document ouvert. Les éléments portent des
+  **noms amicaux** (Titre principal, Paragraphe, Image…), numérotés en
+  cas de doublons, suivis d'un aperçu discret (extrait de texte ou
+  nombre d'enfants). Cliquer une ligne sélectionne l'élément dans la page
+  (et l'y fait défiler) ; l'élément sélectionné dans la page apparaît en
+  surbrillance dans l'arbre ; **double-clic sur une ligne** (ou entrée
+  **Renommer…** du menu contextuel) renomme l'élément ; le cadenas
   verrouille un élément (non sélectionnable, non éditable) ; la corbeille
   ou **Suppr** supprime l'élément sélectionné ; le badge **G** signale
   l'appartenance à un groupe.
 - **Clic droit** (dans la page ou sur une ligne de l'arbre) : menu
-  contextuel — **Réinitialiser l'élément** (retire la géométrie inline
-  posée par l'éditeur : déplacement, taille), **Verrouiller /
-  Déverrouiller**, **Supprimer**.
+  contextuel — **Renommer…** (arbre uniquement), **Réinitialiser
+  l'élément** (retire la géométrie inline posée par l'éditeur :
+  déplacement, taille), **Verrouiller / Déverrouiller**, **Supprimer**.
+- Les noms, qu'ils soient amicaux ou personnalisés, sont des entités de
+  session : rien n'est ajouté au fichier exporté.
 
 ## Caractéristiques
 
