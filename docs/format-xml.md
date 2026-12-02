@@ -25,6 +25,21 @@ Un fichier canvas est un document XML UTF-8 dont l'élément racine est
   pixels CSS (indicatifs : l'outil détecte le format réel depuis le
   corps lui-même).
 - updated : horodatage ISO 8601, posé à chaque sérialisation.
+- palette (facultatif) : enfants « color » au format #rrggbb, proposés par les
+  sélecteurs de couleurs de l'outil (panneau Propriétés). Sans palette, l'outil
+  propose une sélection neutre ; la palette en vigueur est réécrite à chaque
+  enregistrement.
+
+## calques (attributs dans le corps)
+
+Les éléments insérés par l'outil (et les filigranes `svg.forme-agro` présents
+ dans le document) sont listés dans le panneau Calques. Trois attributs,
+portés par le corps et persistés tels quels :
+
+- `data-ed-layer="1"` : élément inséré, affiché dans le panneau Calques ;
+- `data-ed-hidden="1"` : calque masqué (display none inline : invisible à
+  l'aperçu comme à l'impression, mais conservé dans le fichier) ;
+- `data-ed-name` : nom affiché dans le panneau (renommage par double-clic).
 
 ## assets
 

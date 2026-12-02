@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Canvas Studio</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=1.22c">
+<link rel="stylesheet" href="style.css?v=1.23">
 </head>
 <body>
 
@@ -72,6 +72,26 @@
       <button class="ed-btn" id="ed-btn-group" data-i18n="btn-group" hidden>Grouper</button>
       <button class="ed-btn" id="ed-btn-ungroup" data-i18n="btn-ungroup" hidden>D&eacute;grouper</button>
     </div>
+    <div id="ed-props" class="ed-sub" hidden>
+      <div class="ed-sub-head" data-i18n="props-title">Propri&eacute;t&eacute;s</div>
+      <div class="ed-props-body">
+        <label class="ed-prop"><span class="ed-prop-l" data-i18n="props-opacity">Opacit&eacute;</span>
+          <input type="range" id="ed-prop-op" min="0" max="100" step="1" value="100"><output id="ed-prop-opv">100%</output></label>
+        <label class="ed-prop"><span class="ed-prop-l" data-i18n="props-color">Couleur</span>
+          <span class="ed-swatches" id="ed-sw-color"></span><input type="color" id="ed-prop-color" value="#282929"><button class="ed-btn ed-prop-clear" id="ed-prop-color-x" data-i18n-title="props-clear-t" title="Sans couleur pr&eacute;cis&eacute;e">&times;</button></label>
+        <label class="ed-prop" id="ed-prop-bg-row"><span class="ed-prop-l" data-i18n="props-bg">Fond</span>
+          <span class="ed-swatches" id="ed-sw-bg"></span><input type="color" id="ed-prop-bg" value="#ffffff"><button class="ed-btn ed-prop-clear" id="ed-prop-bg-x" data-i18n-title="props-clear-t" title="Sans fond">&times;</button></label>
+        <label class="ed-prop"><span class="ed-prop-l" data-i18n="props-radius">Arrondi</span>
+          <input type="number" id="ed-prop-radius" min="0" step="1" class="ed-num" value="0"><span class="ed-unit">px</span></label>
+        <label class="ed-prop"><span class="ed-prop-l" data-i18n="props-bw">Contour</span>
+          <input type="number" id="ed-prop-bw" min="0" step="1" class="ed-num" value="0"><span class="ed-unit">px</span>
+          <input type="color" id="ed-prop-bc" value="#282929"></label>
+      </div>
+    </div>
+    <div id="ed-layers" class="ed-sub" hidden>
+      <div class="ed-sub-head" data-i18n="layers-title">Calques</div>
+      <div id="ed-layers-list"></div>
+    </div>
     <div id="ed-tree-list" class="ed-panel-body"></div>
   </aside>
   <button id="ed-lib-open" class="ed-open-strip" hidden data-i18n-title="lib-open-t" title="Afficher les &eacute;l&eacute;ments">&#8249;</button>
@@ -92,7 +112,7 @@
 <div id="ed-toasts"></div>
 <footer id="ed-status-bar"><span id="ed-status">Pr&ecirc;t.</span></footer>
 
-<script src="xml.js?v=1.22c"></script>
-<script src="app.js?v=1.22c"></script>
+<script src="xml.js?v=1.23"></script>
+<script src="app.js?v=1.23"></script>
 </body>
 </html>

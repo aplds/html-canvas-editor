@@ -35,7 +35,10 @@ peut vivre dans un fichier canvas.
 
 Quatre zones :
 
-- « meta » : nom du document (affiché par l'outil), format de page indicatif.
+- « meta » : nom du document (affiché par l'outil), format de page indicatif,
+  palette facultative (enfants « color » #rrggbb : les sélecteurs de couleurs
+  de l'outil — panneau Propriétés — proposent ces teintes ; sans palette,
+  l'outil en propose une neutre).
 - « assets » : formes graphiques réutilisables (le plus souvent du SVG
   inline) ; l'utilisateur les insère depuis la bibliothèque de l'outil.
 - « history » : branches (nom + version de tête) et versions (commits).
@@ -86,6 +89,9 @@ Règles à respecter :
   c'est lui que l'utilisateur voit en ouvrant le fichier.
 - L'historique se lit en remontant l'attribut parent depuis la tête de la
   branche désignée par current.
+- Les éléments insérés par l'outil portent `data-ed-layer="1"` et sont
+  gérés dans le panneau Calques (visibilité, ordre, renommage) ; un calque
+  masqué reste dans le fichier (display none) et n'imprime pas.
 - Les formes (« assets ») sont des fragments SVG/HTML insérables, pas du
   contenu du document.
 
