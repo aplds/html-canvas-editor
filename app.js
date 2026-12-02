@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.20';
+  var VERSION = '1.21';
 
   /* résolu relativement au script (pas à la page) : fiable quel que soit le dossier */
   var INJECT_URL = new URL('inject.js',
@@ -135,6 +135,12 @@
       'lock-t': 'Verrouiller / déverrouiller',
       'group-t': 'Appartient à un groupe',
       'btn-del-t': 'Supprimer l\u2019élément',
+      'btn-front': 'Devant',
+      'btn-front-t': 'Mettre la sélection devant tout (calque supérieur)',
+      'btn-back': 'Derrière',
+      'btn-back-t': 'Mettre la sélection derrière tout (calque inférieur)',
+      'ctx-front': 'Mettre devant',
+      'ctx-back': 'Mettre derrière',
       'ctx-reset': 'Réinitialiser l\u2019élément',
       'ctx-lock': 'Verrouiller',
       'ctx-unlock': 'Déverrouiller',
@@ -264,6 +270,12 @@
       'lock-t': 'Lock / unlock',
       'group-t': 'Belongs to a group',
       'btn-del-t': 'Delete element',
+      'btn-front': 'Front',
+      'btn-front-t': 'Bring selection to the front (top layer)',
+      'btn-back': 'Back',
+      'btn-back-t': 'Send selection to the back (bottom layer)',
+      'ctx-front': 'Bring to front',
+      'ctx-back': 'Send to back',
       'ctx-reset': 'Reset element',
       'ctx-lock': 'Lock',
       'ctx-unlock': 'Unlock',
@@ -556,7 +568,8 @@
     Object.keys(nd.tags).forEach(function (k) { names[k] = nd.tags[k]; });
     postToDoc({ kind: 'set-i18n',
       labels: {
-        reset: t('ctx-reset'), lock: t('ctx-lock'),
+        reset: t('ctx-reset'), front: t('ctx-front'), back: t('ctx-back'),
+        lock: t('ctx-lock'),
         unlock: t('ctx-unlock'), del: t('ctx-del'),
         linkEdit: t('ctx-link-edit'), linkOpen: t('ctx-link-open'),
         linkUnwrap: t('ctx-link-unwrap'), linkPrompt: t('ctx-link-prompt')
@@ -1411,6 +1424,7 @@
     el.lib = $('ed-lib'); el.tree = $('ed-tree');
     el.libList = $('ed-lib-list'); el.libCount = $('ed-lib-count');
     el.btnStore = $('ed-btn-store');
+    el.btnFront = $('ed-btn-front'); el.btnBack = $('ed-btn-back');
     el.treeList = $('ed-tree-list');
     el.btnGroup = $('ed-btn-group'); el.btnUngroup = $('ed-btn-ungroup');
     el.resumeWrap = $('ed-resume'); el.btnResume = $('ed-btn-resume');
@@ -1462,6 +1476,16 @@
     el.btnStore.addEventListener('click', function () {
       postToDoc({ kind: 'store-selection' });
     });
+    if (el.btnFront) {
+      el.btnFront.addEventListener('click', function () {
+        postToDoc({ kind: 'order', front: true });
+      });
+    }
+    if (el.btnBack) {
+      el.btnBack.addEventListener('click', function () {
+        postToDoc({ kind: 'order', front: false });
+      });
+    }
 
     /* panneaux lat\u00e9raux : repliage, bandes de r\u00e9ouverture, redimensionnement */
     el.libFold = $('ed-lib-fold'); el.treeFold = $('ed-tree-fold');

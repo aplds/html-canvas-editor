@@ -173,20 +173,39 @@
      fixe ; à partir de deux, le fond du document est neutralisé (CSS de
      session, jamais exporté) pour laisser voir le fond du site entre
      les pages, comme sur les côtés */
-  function pageBlocks() {
+  function pageBlockEls() {
     var cands = document.querySelectorAll(
       '[class*="page" i],[class*="slide" i],[class*="canvas" i],[class*="sheet" i],' +
       '[id*="page" i],[id*="slide" i],[id*="canvas" i]');
-    var n = 0;
+    var out = [];
     for (var i = 0; i < cands.length; i++) {
       var c = cands[i];
       if (c.hasAttribute && c.hasAttribute('data-ed-injected')) { continue; }
       var st;
       try { st = getComputedStyle(c); } catch (e) { continue; }
       var w = parseFloat(st.width), h = parseFloat(st.height);
-      if (w > 200 && h > 200) { n++; }
+      if (w > 200 && h > 200) { out.push(c); }
     }
-    return n;
+    return out;
+  }
+  function pageBlocks() { return pageBlockEls().length; }
+  /* la page qui reçoit une forme déposée au point (x, y) :
+     la plus petite page sous le curseur, sinon la dernière page connue */
+  function pageHostAt(x, y) {
+    var blocks = pageBlockEls();
+    var el = null;
+    try {
+      el = (typeof document.elementFromPoint === 'function') ?
+        document.elementFromPoint(x, y) : null;
+    } catch (e) { el = null; }
+    while (el && el !== document.body && el !== document.documentElement) {
+      if (blocks.indexOf(el) !== -1) { return el; }
+      el = el.parentElement;
+    }
+    for (var j = blocks.length - 1; j >= 0; j--) {
+      if (blocks[j].isConnected) { return blocks[j]; }
+    }
+    return document.body;
   }
 
   /* hauteur réelle du document : le cadre parent l'épouse, la barre de
@@ -406,6 +425,46 @@
     el.style.height = Math.max(8, Math.round(h)) + 'px';
     advDirty = true;
     updateBoxes();
+  }
+  /* calques : mettre devant / derrière, sans toucher au flux.
+     Un élément statique reçoit position: relative (l'empilement ne
+     déplace rien), puis un z-index au-dessus ou au-dessous de ses
+     frères déjà gradués. Annulable comme toute action. */
+  function advOrder(el, front) {
+    if (!el || !el.isConnected) { return; }
+    function snap() {
+      return { position: el.style.position || '', z: el.style.zIndex || '' };
+    }
+    var before = snap();
+    var cs = '';
+    try { cs = getComputedStyle(el).position; } catch (e) { cs = 'static'; }
+    if (cs === 'static' || cs === '') { el.style.position = 'relative'; }
+    var mx = 0, mn = 0, seen = false;
+    if (el.parentElement) {
+      [].slice.call(el.parentElement.children).forEach(function (c) {
+        if (c === el || !c.style) { return; }
+        var zz = parseInt(c.style.zIndex, 10);
+        if (!isNaN(zz)) {
+          if (!seen) { mx = zz; mn = zz; seen = true; }
+          else { mx = Math.max(mx, zz); mn = Math.min(mn, zz); }
+        }
+      });
+    }
+    el.style.zIndex = String(front ? mx + 1 : (seen ? mn - 1 : -1));
+    var after = snap();
+    function restore(s) {
+      return function () {
+        if (!el.isConnected) { return; }
+        el.style.position = s.position;
+        el.style.zIndex = s.z;
+        advDirty = true;
+        notify('input');
+      };
+    }
+    pushUndo({ undo: restore(before), redo: restore(after) });
+    advDirty = true;
+    updateBoxes();
+    notify('input');
   }
   function advRemove(el) {
     if (!el || !el.parentNode) { return; }
@@ -854,11 +913,49 @@
     return first;
   }
 
+  /* une forme (SVG) déposée devient un objet posé : position absolue
+     dans la page sous le curseur, centrée sur le point de dépôt, ordre de
+     calque réglable. Le reste rejoint le flux et est seulement translaté. */
+  function placeShape(el, x, y) {
+    var host = pageHostAt(x, y) || document.body;
+    var hp = '';
+    try { hp = getComputedStyle(host).position; } catch (e) { hp = ''; }
+    if (hp === 'static' || hp === '') {
+      host.style.position = 'relative';
+      /* contexte d'empilement : une forme envoyée derrière reste visible
+         au-dessus du fond de la page (z-index négatif) */
+      if (!host.style.zIndex) { host.style.zIndex = '0'; }
+    }
+    el.style.position = 'absolute';
+    el.style.left = '0px';
+    el.style.top = '0px';
+    el.style.margin = '0';
+    host.appendChild(el);
+    var r = el.getBoundingClientRect();
+    var hr = host.getBoundingClientRect();
+    el.style.left = Math.round((x || 0) - hr.left - r.width / 2) + 'px';
+    el.style.top = Math.round((y || 0) - hr.top - r.height / 2) + 'px';
+    var placed = [{ el: el, parent: el.parentNode, next: el.nextSibling, g: null }];
+    pushUndo({ undo: makeRemove(placed), redo: makeReinsert(placed) });
+    advSelect(el);
+    advDirty = true;
+    updateBoxes();
+    notify('input');
+    return el;
+  }
   /* dépôt d'un élément de la bibliothèque : insertion au point visé,
      repositionné par translation (annulable par l'insertion elle-même) */
   function insertAtHtml(html, x, y) {
     if (!advOn) { return null; }
-    var first = insertElementHtml(html);
+    var probe = document.createElement('div');
+    probe.innerHTML = html;
+    var first = probe.firstElementChild || null;
+    if (!first) { return null; }
+    if (first.namespaceURI === 'http://www.w3.org/2000/svg') {
+      probe.removeChild(first);
+      return placeShape(first, x, y);
+    }
+    first = insertElementHtml(html);
     if (!first) { return null; }
     var r = first.getBoundingClientRect();
     var st = advStateOf(first);
@@ -932,6 +1029,7 @@
   /* ---------- menu contextuel (clic droit) ---------- */
 
   var ctxLabels = { reset: 'Réinitialiser l\u2019élément', lock: 'Verrouiller', unlock: 'Déverrouiller', del: 'Supprimer',
+    front: 'Mettre devant', back: 'Mettre derrière',
     linkEdit: 'Modifier l\u2019adresse du lien', linkOpen: 'Ouvrir le lien dans un onglet',
     linkUnwrap: 'Retirer le lien (conserver le texte)',
     linkPrompt: 'Adresse du lien (laisser vide pour la retirer)' };
@@ -947,6 +1045,8 @@
     m.className = 'ed-ctx';
     var items = [
       { label: ctxLabels.reset, fn: function () { resetElement(target); } },
+      { label: ctxLabels.front, fn: function () { advOrder(target, true); } },
+      { label: ctxLabels.back, fn: function () { advOrder(target, false); } },
       { label: lockedSet.has(target) ? ctxLabels.unlock : ctxLabels.lock, fn: function () { toggleLockEl(target); } },
       { label: ctxLabels.del, fn: function () { deleteEl(target); }, danger: true }
     ];
@@ -1169,6 +1269,11 @@
       return;
     }
     var t = e.target;
+    /* clic droit dans une forme SVG : viser la forme entière */
+    if (t && t.closest) {
+      var svCtx = t.closest('svg');
+      if (svCtx) { t = svCtx; }
+    }
     if (!t || t === document.body || t === document.documentElement) { closeCtx(); return; }
     e.preventDefault();
     if (isLocked(t)) { advSelArr = []; escGroup = null; updateBoxes(); return; }
@@ -1214,6 +1319,12 @@
       return;
     }
     var t = e.target;
+    /* clic dans une forme SVG : la forme entière est l'objet manipulable
+       (Alt+clic descend toujours vers les éléments situés dessous) */
+    if (t && t.closest) {
+      var svRoot = t.closest('svg');
+      if (svRoot) { t = svRoot; }
+    }
     /* zone vide : départ d'un lasso de sélection */
     if (!t || t === document.body || t === document.documentElement) {
       band = { sx: e.clientX, sy: e.clientY, active: false };
@@ -1407,7 +1518,7 @@
     }
     else if (m.kind === 'set-i18n') {
       if (m.labels) {
-        ['reset', 'lock', 'unlock', 'del',
+        ['reset', 'front', 'back', 'lock', 'unlock', 'del',
          'linkEdit', 'linkOpen', 'linkUnwrap', 'linkPrompt'].forEach(function (k) {
           if (m.labels[k]) { ctxLabels[k] = m.labels[k]; }
         });
@@ -1427,6 +1538,7 @@
       notify('element-snapshot', { html: p ? snapshotEl(p) : null, label: p ? friendlyLabel(p) : '' });
     }
     else if (m.kind === 'insert-element') { insertElementHtml(m.html); }
+    else if (m.kind === 'order') { advOrder(primarySel(), !!m.front); }
     else if (m.kind === 'tree-request') { treeChanged(); }
     else if (m.kind === 'expand-all') { expandAllTree(); }
     else if (m.kind === 'fold-all') { foldAllTree(); }
@@ -1697,6 +1809,7 @@
       },
       moveBy: advMoveBy,
       moveAll: advMoveAll,
+      order: advOrder,
       resize: advResize,
       remove: advRemove,
       reset: resetElement,

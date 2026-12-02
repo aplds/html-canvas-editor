@@ -130,7 +130,9 @@ assert.ok(!carte.style.width, 'taille réinitialisée');
 LD.advanced.select(h1);
 h1.dispatchEvent(new w.Event('contextmenu', { bubbles: true, cancelable: true }));
 assert.ok(doc.querySelector('.ed-ctx'), 'menu affiché');
-assert.equal(doc.querySelectorAll('.ed-ctx-item').length, 3, 'trois entrées (réinitialiser, verrouiller, supprimer)');
+assert.equal(doc.querySelectorAll('.ed-ctx-item').length, 5, 'cinq entrées (réinitialiser, devant, derrière, verrouiller, supprimer)');
+assert.ok(doc.querySelector('.ed-ctx').textContent.includes('devant'), 'entrée mettre devant');
+assert.ok(doc.querySelector('.ed-ctx').textContent.includes('derrière'), 'entrée mettre derrière');
 doc.body.dispatchEvent(new w.MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 }));
 assert.ok(!doc.querySelector('.ed-ctx'), 'menu fermé au clic ailleurs');
 
