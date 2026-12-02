@@ -30,10 +30,12 @@ const SHAPE = '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" 
   assert.equal(el.style.position, 'absolute', 'position absolue');
   assert.equal(el.style.left, '120px', 'ancrée au point de dépôt (x)');
   assert.equal(el.style.top, '80px', 'ancrée au point de dépôt (y)');
-  const host = el.parentElement;
-  assert.ok(host && (host.classList.contains('page') || host === doc.body),
-    'posée dans une page (ou le corps)');
-  assert.equal(host.style.position, 'relative', 'hôte pourvu d\u2019un point d\u2019ancrage');
+  assert.equal(el.parentElement, doc.body,
+    'posée au niveau du corps quand aucune page n\u2019est positionnée');
+  assert.equal(el.style.zIndex, '1', 'posée au-dessus du contenu (calque le plus haut)');
+  const page = doc.querySelector('.page');
+  assert.equal(page.style.position, '', 'le document n\u2019est pas modifié pour l\u2019accueillir');
+  assert.equal(page.style.zIndex, '', 'aucun z-index imposé à la page');
   assert.equal(LD.advanced.selected(), el, 'forme sélectionnée');
   LD.advanced.undo();
   assert.equal(el.isConnected, false, 'dépôt annulé');
@@ -76,6 +78,13 @@ const SHAPE = '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" 
   LD.advanced.order(el, false);
   assert.equal(el.style.zIndex, '-1', 'forme envoyée derrière le contenu');
   assert.equal(el.style.position, 'absolute', 'le placement absolu est préservé');
+  assert.equal(doc.body.style.zIndex, '', 'corps statique : aucun contexte imposé');
+  /* z-index des classes CSS (style calculé), pas seulement inline */
+  const carte = doc.createElement('div');
+  carte.style.zIndex = '7';
+  doc.body.appendChild(carte);
+  LD.advanced.order(el, true);
+  assert.equal(el.style.zIndex, '8', 'devant : compte le z-index calculé des frères');
 }
 
 /* 4. sérialisation : l'objet et son calque voyagent dans le fichier */
