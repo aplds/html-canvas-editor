@@ -376,3 +376,29 @@ body.ed-dark #ed-empty code { background: var(--hover); }
 .ed-hist-trunc { padding: 8px 2px 2px; font-size: 13px; color: var(--muted); }
 #ed-hist .ed-muted { margin: 14px 0; }
 body.ed-dark #ed-hist-card { box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55); }
+
+/* ---- panneau Propriétés / Calques (mode avancé) ---- */
+.ed-sub { border-bottom: 1px solid var(--line); padding: 8px 10px 10px; }
+.ed-sub-head { font-size: 11px; text-transform: uppercase; letter-spacing: .06em;
+  color: var(--muted); font-weight: 700; margin-bottom: 7px; }
+.ed-props-body { display: flex; flex-direction: column; gap: 8px; }
+.ed-prop { display: flex; align-items: center; gap: 6px; font-size: 12px; flex-wrap: wrap; }
+.ed-prop-l { flex: 0 0 62px; }
+.ed-prop input[type=range] { flex: 1; min-width: 60px; }
+.ed-prop output { min-width: 36px; text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+.ed-swatches { display: flex; gap: 3px; flex-wrap: wrap; }
+.ed-sw { width: 16px; height: 16px; border-radius: 3px; border: 1px solid var(--line-strong); cursor: pointer; padding: 0; }
+.ed-sw.on { outline: 2px solid var(--accent); outline-offset: 1px; }
+.ed-prop input[type=color] { width: 27px; height: 22px; padding: 0 2px; border: 1px solid var(--line); background: none; cursor: pointer; }
+.ed-prop-clear { padding: 0 6px; line-height: 1.2; font-size: 13px; }
+.ed-num { width: 54px; }
+.ed-unit { color: var(--muted); font-size: 11px; }
+#ed-layers-list { display: flex; flex-direction: column; gap: 2px; max-height: 190px; overflow: auto; }
+.ed-layer { display: flex; align-items: center; gap: 5px; font-size: 12px; padding: 3px 4px; border-radius: 4px; }
+.ed-layer.on { background: var(--brand-soft); }
+.ed-layer-eye { border: none; background: none; cursor: pointer; font-size: 13px; padding: 0 2px; line-height: 1; }
+.ed-layer-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.ed-layer-name.off { opacity: .45; text-decoration: line-through; }
+.ed-layer-tag { color: var(--muted); font-size: 10px; text-transform: uppercase; }
+.ed-layer-z { border: none; background: none; cursor: pointer; padding: 0 3px; font-size: 11px; color: var(--muted); }
+.ed-drop-target { outline: 2px dashed var(--accent); outline-offset: -4px; }

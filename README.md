@@ -83,7 +83,9 @@ responsabilité.
 Visible uniquement en mode avancé.
 
 - **Éléments** : bibliothèque personnelle, vide au départ. Sélectionnez
-  un élément du document (mode avancé) puis « Stocker la sélection » ;
+  un élément du document (mode avancé) puis « Stocker la sélection », ou
+  **déposez une image SVG/PNG/JPG sur le panneau** (SVG inliné tel quel,
+  bitmap embarqué en data URI) ;
   chaque élément stocké se réinsère par **glisser-déposer** à
   l'emplacement exact pointé dans le document. Survoler une ligne
   affiche un **aperçu flottant** du rendu. La bibliothèque reste dans
@@ -102,6 +104,19 @@ Visible uniquement en mode avancé.
   règlent l'ordre des calques en lisant le style calculé (classes CSS
   comprises), sans toucher au flux ; tout est exporté en HTML/CSS
   standard et s'imprime à l'identique.
+- **Propriétés** (panneau droit, au-dessus de la structure, mode avancé) :
+  pour l'élément sélectionné — opacité (curseur), couleur (palette de
+  nuances, nuancier personnalisé, saisie libre ; pilote le remplissage
+  explicite des SVG), fond, arrondi (rx/ry pour les rectangles SVG,
+  border-radius sinon), contour (épaisseur et couleur ; stroke pour les
+  SVG). Chaque retouche est annulable d'un Ctrl+Z. Un fichier `.xml`
+  peut fournir sa palette (meta/palette) : elle remplace la sélection
+  neutre par défaut dans les sélecteurs.
+- **Calques** (panneau droit) : les éléments posés et les filigranes
+  `svg.forme-agro` sont listés — masquer/afficher (un calque masqué
+  n'imprime pas mais reste dans le fichier), sélectionner (clic),
+  renommer (double-clic), monter/descendre (Devant/Derrière). L'état
+  est persisté dans le document (attributs data-ed-layer/hidden/name).
 - **Structure** : arbre du document ouvert. Les éléments portent des
   **noms amicaux** (Titre principal, Paragraphe, Image…), numérotés en
   cas de doublons, suivis d'un aperçu discret (extrait de texte ou

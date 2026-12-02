@@ -666,6 +666,8 @@
       label: advSelArr.length ? friendlyLabel(primarySel()) : ''
     });
     treeChanged();
+    notifyProps();
+    notifyLayers();
   }
 
   /* ---------- undo / redo global (actions structurelles) ----------
@@ -868,6 +870,225 @@
     notify('tree-changed', { nodes: buildTreeNodes(), selCount: advSelArr.length });
   }
 
+  /* ---------- propriétés de la sélection (panneau latéral) ---------- */
+
+  var ED_SVGNS = 'http://www.w3.org/2000/svg';
+  function svgRootOf(el) {
+    if (!el) { return null; }
+    if (el.namespaceURI === ED_SVGNS && el.tagName && el.tagName.toLowerCase() === 'svg') { return el; }
+    return el.closest ? el.closest('svg') : null;
+  }
+  function isSvgish(el) { return !!svgRootOf(el); }
+  function rgbToHexStr(v) {
+    if (!v) { return ''; }
+    var s = String(v).trim();
+    var m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(s);
+    if (m) {
+      function h(x) { var t = parseInt(x, 10).toString(16); return t.length < 2 ? '0' + t : t; }
+      return '#' + h(m[1]) + h(m[2]) + h(m[3]);
+    }
+    return /^#[0-9a-f]{3,8}$/i.test(s) ? s : '';
+  }
+  /* instantané des propriétés éditables, pour le panneau du parent */
+  function propsOf(el) {
+    if (!el || !el.isConnected) { return null; }
+    var svg = isSvgish(el);
+    var cs = null;
+    try { cs = getComputedStyle(el); } catch (e) { cs = null; }
+    var p = {
+      svg: svg,
+      opacity: cs ? String(cs.opacity) : '1',
+      color: rgbToHexStr(cs ? cs.color : ''),
+      bg: '', radius: '0', bw: '0', bc: ''
+    };
+    if (svg) {
+      var host = svgRootOf(el);
+      var r = host ? host.querySelector('rect') : null;
+      p.radius = r ? String(parseFloat(r.getAttribute('rx')) || 0) : '0';
+      p.bw = cs ? String(parseFloat(cs.strokeWidth) || 0) : '0';
+      p.bc = rgbToHexStr(cs ? cs.stroke : '');
+      if (p.bc === '#000000' && !el.style.stroke) { p.bc = ''; }
+    } else {
+      var bgSet = cs && cs.backgroundColor &&
+        !/rgba?\(\s*0,\s*0,\s*0,\s*0\s*\)|transparent/i.test(cs.backgroundColor);
+      p.bg = bgSet ? rgbToHexStr(cs.backgroundColor) : '';
+      var bnone = !cs || cs.borderTopStyle === 'none';
+      p.radius = cs ? String(parseFloat(cs.borderTopLeftRadius) || 0) : '0';
+      p.bw = bnone ? '0' : String(parseFloat(cs.borderTopWidth) || 0);
+      p.bc = bnone ? '' : rgbToHexStr(cs.borderTopColor);
+    }
+    return p;
+  }
+  /* application d'une propriété : le style reste inline (visible dans l'export) */
+  function applyProp(el, prop, value) {
+    if (!el) { return; }
+    var host = svgRootOf(el);
+    var w;
+    if (prop === 'opacity') {
+      el.style.opacity = (value === '' || value === '1') ? '' : String(value);
+    } else if (prop === 'color') {
+      el.style.color = String(value || '');
+      if (host) {
+        host.querySelectorAll('[fill]').forEach(function (n) {
+          var f = n.getAttribute('fill') || '';
+          if (f && f !== 'none' && f !== 'currentColor' && !/^url/i.test(f)) {
+            n.setAttribute('fill', String(value || ''));
+          }
+        });
+      }
+    } else if (prop === 'bg') {
+      el.style.backgroundColor = String(value || '');
+    } else if (prop === 'radius') {
+      var r = host ? host.querySelector('rect') : null;
+      if (r) {
+        if (value === '' || value == null || parseFloat(value) === 0) {
+          r.removeAttribute('rx'); r.removeAttribute('ry');
+        } else { r.setAttribute('rx', String(value)); r.setAttribute('ry', String(value)); }
+      } else {
+        el.style.borderRadius = (parseFloat(value) || 0) > 0 ? (parseFloat(value) + 'px') : '';
+      }
+    } else if (prop === 'bw') {
+      w = parseFloat(value) || 0;
+      if (host) {
+        el.style.strokeWidth = w > 0 ? w + 'px' : '';
+        if (w <= 0) { el.style.stroke = ''; }
+        else if (!el.style.stroke) { el.style.stroke = 'currentColor'; }
+      } else {
+        if (w > 0) {
+          el.style.borderWidth = w + 'px';
+          if (!el.style.borderStyle || el.style.borderStyle === 'none') { el.style.borderStyle = 'solid'; }
+          if (!el.style.borderColor) { el.style.borderColor = 'currentColor'; }
+        } else { el.style.borderWidth = ''; el.style.borderStyle = ''; }
+      }
+    } else if (prop === 'bc') {
+      if (host) {
+        el.style.stroke = String(value || '');
+        if (value && !el.style.strokeWidth) { el.style.strokeWidth = '2px'; }
+      } else if (value) {
+        el.style.borderColor = String(value);
+        if (!el.style.borderStyle || el.style.borderStyle === 'none') { el.style.borderStyle = 'solid'; }
+        if (!parseFloat(el.style.borderWidth)) { el.style.borderWidth = '1px'; }
+      } else { el.style.borderColor = ''; }
+    }
+  }
+  /* édition réversible : la session capture l'état avant retouche, le
+     relâchement du contrôle (change) pousse l'annulation globale */
+  var propEdit = null;
+  function propSnapshot(el) {
+    var host = svgRootOf(el);
+    var r = host ? host.querySelector('rect') : null;
+    var fills = [];
+    if (host) {
+      host.querySelectorAll('[fill]').forEach(function (n) {
+        var f = n.getAttribute('fill') || '';
+        if (f && f !== 'none' && f !== 'currentColor' && !/^url/i.test(f)) { fills.push([n, f]); }
+      });
+    }
+    return { el: el, css: el.style.cssText, rx: r ? (r.getAttribute('rx') || null) : null,
+      ry: r ? (r.getAttribute('ry') || null) : null, fills: fills };
+  }
+  function propRestore(s) {
+    s.el.style.cssText = s.css;
+    var host = svgRootOf(s.el);
+    var r = host ? host.querySelector('rect') : null;
+    if (r) {
+      if (s.rx == null) { r.removeAttribute('rx'); } else { r.setAttribute('rx', s.rx); }
+      if (s.ry == null) { r.removeAttribute('ry'); } else { r.setAttribute('ry', s.ry); }
+    }
+    (s.fills || []).forEach(function (pa) { pa[0].setAttribute('fill', pa[1]); });
+    updateBoxes();
+  }
+  function propSig(s) {
+    return s.css + '|' + (s.rx == null ? '' : s.rx) + '|' +
+      s.fills.map(function (p) { return p[1]; }).join(',');
+  }
+  function propSession(el) {
+    if (propEdit && propEdit.el === el) { return; }
+    propEdit = propSnapshot(el);
+  }
+  function propCommit() {
+    if (!propEdit) { return; }
+    var before = propEdit;
+    var after = propSnapshot(before.el);
+    propEdit = null;
+    if (propSig(before) === propSig(after)) { return; }
+    pushUndo({
+      undo: function () { propRestore(before); advDirty = true; },
+      redo: function () { propRestore(after); advDirty = true; }
+    });
+    advDirty = true;
+    notify('input');
+  }
+  function notifyProps() {
+    notify('adv-props', advSelArr.length === 1 ? propsOf(advSelArr[0]) : null);
+  }
+
+  /* ---------- calques : éléments posés et filigranes, visibilité et ordre ---------- */
+
+  var layerEls = [];
+  function collectLayers() {
+    var list = [];
+    try {
+      document.querySelectorAll('svg.forme-agro, [data-ed-layer="1"]').forEach(function (elm) {
+        if (elm.closest('[data-ed-injected]')) { return; }
+        if (list.indexOf(elm) === -1) { list.push(elm); }
+      });
+    } catch (e) { /* repli : liste vide */ }
+    layerEls = list;
+    var selSet = new Set(advSelArr);
+    return list.map(function (elm, i) {
+      return {
+        i: i,
+        name: elm.getAttribute('data-ed-name') || friendlyLabel(elm) || String(elm.tagName || '').toLowerCase(),
+        tag: elm.namespaceURI === ED_SVGNS ? 'svg' : String(elm.tagName || '').toLowerCase(),
+        hidden: elm.style.display === 'none',
+        selected: selSet.has(elm)
+      };
+    });
+  }
+  function notifyLayers() {
+    notify('adv-layers', { layers: collectLayers() });
+  }
+  function toggleLayer(i) {
+    var elm = layerEls[i];
+    if (!elm) { return; }
+    if (elm.style.display === 'none') {
+      elm.style.display = '';
+      elm.removeAttribute('data-ed-hidden');
+    } else {
+      elm.style.display = 'none';
+      elm.setAttribute('data-ed-hidden', '1');
+    }
+    advDirty = true;
+    updateBoxes();
+    notify('input');
+    notifyLayers();
+    treeChanged();
+  }
+  function selectLayer(i) {
+    var elm = layerEls[i];
+    if (!elm || elm.style.display === 'none') { return; }
+    advSelect(elm);
+    try { elm.scrollIntoView({ block: 'center' }); } catch (e) { /* silencieux */ }
+  }
+  function orderLayer(i, front) {
+    var elm = layerEls[i];
+    if (!elm) { return; }
+    advOrder(elm, !!front);
+    notifyLayers();
+  }
+  function renameLayer(i, name) {
+    var elm = layerEls[i];
+    var nm = String(name || '').trim();
+    if (!elm || !nm) { return; }
+    elm.setAttribute('data-ed-name', nm);
+    try { nameMap.set(elm, nm); } catch (e) { /* silencieux */ }
+    advDirty = true;
+    notify('input');
+    notifyLayers();
+    treeChanged();
+  }
+
   /* ---------- bibliothèque d'éléments ---------- */
 
   function snapshotEl(el) {
@@ -937,6 +1158,7 @@
      centrée sur le point de dépôt, AU-DESSUS du contenu existant.
      Le reste rejoint le flux et est seulement translaté. */
   function placeShape(el, x, y) {
+    el.setAttribute('data-ed-layer', '1');   /* devient un calque */
     var anchor = shapeAnchor(x, y);
     var host = anchor || document.body;
     el.style.position = 'absolute';
@@ -983,6 +1205,7 @@
     }
     first = insertElementHtml(html);
     if (!first) { return null; }
+    first.setAttribute('data-ed-layer', '1');   /* devient un calque */
     var r = first.getBoundingClientRect();
     var st = advStateOf(first);
     st.tx += (x || 0) - r.left;
@@ -1570,9 +1793,24 @@
     else if (m.kind === 'expand-all') { expandAllTree(); }
     else if (m.kind === 'fold-all') { foldAllTree(); }
     else if (m.kind === 'guides') { applyGuides(!!m.on); }
+    else if (m.kind === 'set-prop') {
+      var pe = primarySel();
+      if (pe) { propSession(pe); applyProp(pe, m.prop, m.value); updateBoxes(); notifyProps(); }
+    }
+    else if (m.kind === 'set-prop-end') { propCommit(); notifyProps(); }
+    else if (m.kind === 'layer-toggle') { toggleLayer(m.i | 0); }
+    else if (m.kind === 'layer-select') { selectLayer(m.i | 0); }
+    else if (m.kind === 'layer-order') { orderLayer(m.i | 0, !!m.front); }
+    else if (m.kind === 'layer-rename') { renameLayer(m.i | 0, String(m.name || '')); }
+    else if (m.kind === 'layers-request') { notifyLayers(); }
   });
 
   /* ---------- événements ---------- */
+
+  /* calques masqués persistés dans le document : appliqués dès l'ouverture */
+  document.querySelectorAll('[data-ed-hidden="1"]').forEach(function (elm) {
+    elm.style.display = 'none';
+  });
 
   function onKeydown(e) {
     /* Échap ferme d'abord le menu contextuel (tous modes) */
@@ -1832,6 +2070,14 @@
       select: advSelect,
       selectSet: advSelectSet,
       selected: function () { return advOn ? primarySel() : null; },
+      propsOf: propsOf,
+      applyProp: applyProp,
+      propSession: propSession,
+      propCommit: propCommit,
+      collectLayers: collectLayers,
+      toggleLayer: toggleLayer,
+      orderLayer: orderLayer,
+      renameLayer: renameLayer,
       count: function () { return advOn ? advSelArr.length : 0; },
       hasSelection: function () { return advOn && advSelArr.length > 0; },
       links: {

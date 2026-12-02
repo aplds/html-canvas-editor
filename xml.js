@@ -78,6 +78,12 @@ var CanvasXML = (function () {
           height: isFinite(h) ? h : 0
         };
       }
+      /* palette de couleurs exposée aux sélecteurs (facultative) */
+      var palEl = childrenBy(metaEl, 'palette')[0];
+      if (palEl) {
+        model.meta.palette = childrenBy(palEl, 'color').map(function (c) { return txt(c); })
+          .filter(function (s) { return /^#[0-9a-f]{3,8}$/i.test(s); });
+      }
     }
 
     var assetsEl = childrenBy(root, 'assets')[0];
@@ -130,6 +136,11 @@ var CanvasXML = (function () {
       L.push('    <page format="' + escAttr(m.meta.page.format) + '"' +
         ' width="' + escAttr(m.meta.page.width || 0) + '"' +
         ' height="' + escAttr(m.meta.page.height || 0) + '"/>');
+    }
+    if (m.meta && m.meta.palette && m.meta.palette.length) {
+      L.push('    <palette>');
+      m.meta.palette.forEach(function (col) { L.push('      <color>' + escAttr(col) + '</color>'); });
+      L.push('    </palette>');
     }
     L.push('    <updated>' + new Date().toISOString() + '</updated>');
     L.push('  </meta>');
