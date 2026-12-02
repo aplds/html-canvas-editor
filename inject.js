@@ -585,6 +585,7 @@
   var undoStack = [];
   var redoStack = [];
   var keyMoveAt = 0;
+  var keyResizeAt = 0;
   function pushUndo(entry) {
     if (!entry) { return; }
     undoStack.push(entry);
@@ -635,6 +636,28 @@
       var st = advStateOf(el);
       return { el: el, tx: st.tx, ty: st.ty };
     });
+  }
+  /* tailles { el, w, h } : rétablir un redimensionnement (annulable) */
+  function applySizes(list) {
+    return function () {
+      list.forEach(function (it) {
+        if (!it.el || !it.el.isConnected) { return; }
+        if (it.w) { it.el.style.width = it.w; } else { it.el.style.removeProperty('width'); }
+        if (it.h) { it.el.style.height = it.h; } else { it.el.style.removeProperty('height'); }
+      });
+      advDirty = true;
+      updateBoxes();
+    };
+  }
+  function snapshotSizes(list) {
+    return list.map(function (el) {
+      return { el: el, w: el.style.width || '', h: el.style.height || '' };
+    });
+  }
+  /* taille courante : rendu réel, sinon la valeur inline (tests sans moteur) */
+  function boxSize(el) {
+    return { w: el.offsetWidth || parseFloat(el.style.width) || 0,
+      h: el.offsetHeight || parseFloat(el.style.height) || 0 };
   }
   /* réinsertion d'éléments retirés (parent, voisin et groupe capturés) */
   function captureRemoval(list) {
@@ -928,6 +951,23 @@
       return;
     }
     if (e.target && e.target.closest && e.target.closest('[data-ed-injected]')) { return; }
+    /* Alt+clic : attraper l'élément situé dessous (superpositions),
+       chaque pression supplémentaire descend d'un cran puis reboucle. */
+    if (e.altKey) {
+      e.preventDefault();
+      var stack = (typeof document.elementsFromPoint === 'function') ?
+        document.elementsFromPoint(e.clientX, e.clientY) : [];
+      var pickables = stack.filter(function (x) {
+        return x && x !== document.body && x !== document.documentElement &&
+          x !== document.head && !(x.closest && x.closest('[data-ed-injected]')) &&
+          !isLocked(x);
+      });
+      if (!pickables.length) { return; }
+      var cur = primarySel();
+      var pi = pickables.indexOf(cur);
+      advSelect(pickables[(pi + 1) % pickables.length]);
+      return;
+    }
     var t = e.target;
     /* zone vide : départ d'un lasso de sélection */
     if (!t || t === document.body || t === document.documentElement) {
@@ -1189,28 +1229,80 @@
         updateBoxes();
         return;
       }
+      /* duplication : Ctrl+D clone la sélection et décale la copie */
+      if ((e.ctrlKey || e.metaKey) && (e.key === 'd' || e.key === 'D') && !e.altKey) {
+        e.preventDefault();
+        var toClone = advSelArr.filter(function (x) { return x.isConnected && !isLocked(x); });
+        if (!toClone.length) { return; }
+        var clones = toClone.map(function (x) {
+          var cl = x.cloneNode(true);
+          cl.removeAttribute('data-ed-idx');
+          cl.classList.remove('ed-zone');
+          x.parentNode.insertBefore(cl, x.nextSibling);
+          return cl;
+        });
+        escGroup = null;
+        advSelArr = clones.slice();
+        advMoveAll(10, 10);
+        var clCaptured = captureRemoval(clones);
+        pushUndo({ undo: makeRemove(clCaptured), redo: makeReinsert(clCaptured) });
+        afterStructural();
+        return;
+      }
+      /* Tab / Maj+Tab : parcourir les éléments dans l'ordre du panneau Structure */
+      if (e.key === 'Tab' && !e.altKey && !(e.ctrlKey || e.metaKey)) {
+        e.preventDefault();
+        var cyc = treeEls.filter(function (x) { return x.isConnected; });
+        if (!cyc.length) { return; }
+        var ci = cyc.indexOf(primarySel());
+        var ni = e.shiftKey ? (ci < 1 ? cyc.length - 1 : ci - 1) : (ci === cyc.length - 1 ? 0 : ci + 1);
+        advSelect(cyc[ni]);
+        return;
+      }
       var step = e.shiftKey ? 10 : 1;
       var moves = { ArrowLeft: [-step, 0], ArrowRight: [step, 0],
         ArrowUp: [0, -step], ArrowDown: [0, step] };
       if (moves[e.key]) {
         e.preventDefault();
-        /* annulation : les frappes successives se fondent en une entrée (~1 s) */
         var sel = advSelArr.filter(function (x) { return x.isConnected && !isLocked(x); });
+        if (!sel.length) { return; }
         var now = Date.now();
         var top = undoStack[undoStack.length - 1];
-        var co = top && top.keyEls && (now - keyMoveAt) < 1000 &&
-          sel.length === top.keyEls.length &&
-          sel.every(function (x) { return top.keyEls.indexOf(x) !== -1; });
-        if (co) {
-          advMoveAll(moves[e.key][0], moves[e.key][1]);
-          top.redo = applyPositions(snapshotPositions(sel));
+        if (e.altKey) {
+          /* Alt+flèches : redimensionner (fusion d'annulation séparée) */
+          var dw = moves[e.key][0] ? (moves[e.key][0] > 0 ? step : -step) : 0;
+          var dh = moves[e.key][1] ? (moves[e.key][1] > 0 ? step : -step) : 0;
+          var sizes0 = snapshotSizes(sel);
+          sel.forEach(function (x) {
+            var b = boxSize(x);
+            advResize(x, Math.max(8, b.w + dw), Math.max(8, b.h + dh));
+          });
+          var coR = top && top.keyEls && top.keyKind === 'resize' && (now - keyResizeAt) < 1000 &&
+            sel.length === top.keyEls.length &&
+            sel.every(function (x) { return top.keyEls.indexOf(x) !== -1; });
+          if (coR) {
+            top.redo = applySizes(snapshotSizes(sel));
+          } else {
+            pushUndo({ undo: applySizes(sizes0),
+              redo: applySizes(snapshotSizes(sel)), keyEls: sel.slice(), keyKind: 'resize' });
+          }
+          keyResizeAt = now;
         } else {
-          var starts = snapshotPositions(sel);
-          advMoveAll(moves[e.key][0], moves[e.key][1]);
-          pushUndo({ undo: applyPositions(starts),
-            redo: applyPositions(snapshotPositions(sel)), keyEls: sel.slice() });
+          /* flèches : déplacer ; les frappes successives se fondent (~1 s) */
+          var co = top && top.keyEls && top.keyKind === 'move' && (now - keyMoveAt) < 1000 &&
+            sel.length === top.keyEls.length &&
+            sel.every(function (x) { return top.keyEls.indexOf(x) !== -1; });
+          if (co) {
+            advMoveAll(moves[e.key][0], moves[e.key][1]);
+            top.redo = applyPositions(snapshotPositions(sel));
+          } else {
+            var starts = snapshotPositions(sel);
+            advMoveAll(moves[e.key][0], moves[e.key][1]);
+            pushUndo({ undo: applyPositions(starts),
+              redo: applyPositions(snapshotPositions(sel)), keyEls: sel.slice(), keyKind: 'move' });
+          }
+          keyMoveAt = now;
         }
-        keyMoveAt = now;
         notify('input');
         return;
       }
@@ -1323,6 +1415,7 @@
       selectSet: advSelectSet,
       selected: function () { return advOn ? primarySel() : null; },
       count: function () { return advOn ? advSelArr.length : 0; },
+      hasSelection: function () { return advOn && advSelArr.length > 0; },
       moveBy: advMoveBy,
       moveAll: advMoveAll,
       resize: advResize,

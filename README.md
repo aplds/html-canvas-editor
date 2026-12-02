@@ -43,9 +43,18 @@ redimensionner un bloc ou retirer un élément :
   désélectionner ;
 - **glisser** l'élément : le déplacer ; **poignée** en bas à droite du
   cadre : le redimensionner ;
-- **flèches** : ajuster au pixel (`Maj` = pas de 10 px) ; **Suppr** :
-  retirer l'élément ;
+- **flèches** : déplacer au pixel (`Maj` = pas de 10 px) ;
+  **Alt+flèches** : redimensionner au pixel ;
+- **Suppr** : retirer l'élément ; **Ctrl+D** : le dupliquer (copie
+  décalée, sélectionnée, annulable) ;
+- **Alt+clic** : attraper l'élément situé dessous (superpositions) ;
+  chaque pression descend d'un cran puis reboucle ;
+- **Tab / Maj+Tab** : parcourir les éléments dans l'ordre du panneau
+  Structure ;
 - **double-clic** sur un texte : l'éditer ponctuellement.
+
+Les touches d'édition portent aussi quand le focus est dans la barre
+ou le panneau Structure (la page les relaie au document affiché).
 
 Les modifications sont des styles inline, conservés à l'export HTML et
 dans le PDF. Par défaut l'outil reste en mode texte seul ; le mode avancé

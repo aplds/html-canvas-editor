@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.17';
+  var VERSION = '1.18';
 
   /* résolu relativement au script (pas à la page) : fiable quel que soit le dossier */
   var INJECT_URL = new URL('inject.js',
@@ -38,7 +38,7 @@
       'btn-zoom-out-t': 'Réduire (aussi Ctrl+molette sur le document)',
       'btn-zoom-fit-t': 'Ajuster le zoom à la largeur de la fenêtre',
       'btn-adv': 'Avancé',
-      'btn-adv-t': 'Mode avancé optionnel : sélection (clic, Maj+clic, lasso), groupes, déplacement, redimensionnement, suppression. Double-clic pour éditer un texte ou entrer dans un groupe, Échap pour désélectionner. Le mode texte seul reste le mode par défaut.',
+      'btn-adv-t': 'Mode avancé : clic pour sélectionner, Maj+clic pour cumuler, Alt+clic pour attraper l’élément situé dessous, lasso dans le vide. Flèches : déplacer (Maj : 10 px, Alt+flèches : redimensionner), Suppr : supprimer, Ctrl+D : dupliquer, Tab : parcourir les éléments, double-clic pour éditer un texte ou entrer dans un groupe, Échap pour désélectionner. Le mode texte seul reste le mode par défaut.',
       'btn-dark-t': 'Basculer le mode sombre',
       'btn-lang-t': 'Changer la langue de l\u2019interface (FR/EN)',
       'save-dot-t': 'Retouches non exportées',
@@ -151,7 +151,7 @@
       'btn-zoom-out-t': 'Zoom out (or Ctrl+wheel over the document)',
       'btn-zoom-fit-t': 'Fit zoom to the window width',
       'btn-adv': 'Advanced',
-      'btn-adv-t': 'Optional advanced mode: selection (click, Shift+click, lasso), groups, move, resize, remove. Double-click to edit a text or enter a group, Esc to deselect. Text-only mode remains the default.',
+      'btn-adv-t': 'Advanced mode: click to select, Shift+click to accumulate, Alt+click to grab an element underneath, lasso on empty space. Arrows: move (Shift: 10 px, Alt+arrows: resize), Delete: remove, Ctrl+D: duplicate, Tab: cycle through elements, double-click to edit a text or enter a group, Esc to deselect. Text-only mode remains the default.',
       'btn-dark-t': 'Toggle dark mode',
       'btn-lang-t': 'Change the interface language (FR/EN)',
       'save-dot-t': 'Unexported edits',
@@ -1302,7 +1302,7 @@
 
     /* Ctrl+S : export HTML ; Ctrl+P : export PDF (depuis la page) */
     document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape' && !el.hist.hidden) { closeHist(); }
+      if (e.key === 'Escape' && !el.hist.hidden) { closeHist(); return; }
       if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S')) {
         e.preventDefault();
         exportHtml(false);
@@ -1310,6 +1310,33 @@
         e.preventDefault();
         exportPdf();
       }
+      /* relais clavier vers le document : les touches d'édition (Suppr,
+         flèches, Tab...) ne portent que si le focus est dans l'iframe.
+         Après un clic dans la barre d'outils ou le panneau Structure, le
+         focus reste dans la page : on transmet au document affiché. */
+      if (e.defaultPrevented) { return; }
+      var t = e.target;
+      if (t && t.closest && (t.closest('input, textarea, select, a, [contenteditable], [tabindex]') ||
+        t.isContentEditable)) { return; }
+      if (!state.advanced || !state.renderedHtml) { return; }
+      var k = e.key;
+      var onButton = !!(t && t.closest && t.closest('button'));
+      var fwd = k === 'Delete' || k === 'Backspace' || k === 'Escape' ||
+        k.indexOf('Arrow') === 0 ||
+        ((e.ctrlKey || e.metaKey) && !e.altKey && /^[zyd]$/i.test(k));
+      if (onButton && k === 'Tab') { fwd = false; }  /* navigation clavier préservée */
+      if (!fwd) { return; }
+      var ld = frameLD();
+      if (!ld || !ld.advanced || !ld.advanced.hasSelection()) { return; }
+      e.preventDefault();
+      try {
+        var w = el.frame.contentWindow, d = el.frame.contentDocument;
+        d.dispatchEvent(new w.KeyboardEvent('keydown', {
+          key: k, ctrlKey: e.ctrlKey, metaKey: e.metaKey,
+          shiftKey: e.shiftKey, altKey: e.altKey,
+          bubbles: true, cancelable: true
+        }));
+      } catch (err) { /* silencieux */ }
     });
 
     /* dépôt glisser-déposer : compteur pour éviter le clignotement quand
