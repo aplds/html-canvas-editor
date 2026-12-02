@@ -36,7 +36,13 @@ const GUIDE = '[data-ed-guides]';
     '<div class="page" style="width:794px;height:1123px">Deux</div></body></html>');
   const w = dom.window, doc = w.document;
   w.LD.guides(true);
-  assert.equal(doc.querySelector(GUIDE), null, 'pas de calque pour un document empilé');
+  const g = doc.querySelector(GUIDE);
+  assert.ok(g, 'calque de traits de coupe posé pour un document empilé');
+  assert.ok(g.querySelectorAll('div').length >= 16,
+    'quatre coins marqués par page (2 pages x 8 traits minimum)');
+  assert.ok(g.hasAttribute('data-ed-injected'), 'calque marqué comme injecté');
+  w.LD.guides(false);
+  assert.equal(doc.querySelector(GUIDE), null, 'calque retiré sur demande');
   assert.equal(w.LD.paged(), true, 'document détecté comme empilé');
 }
 

@@ -84,8 +84,8 @@ const px = (v) => Math.round(v);
   const simple = charge('<!DOCTYPE html><html><body>' +
     '<div class="page" style="width:794px;height:1123px">page unique</div></body></html>');
   assert.equal(simple.window.LD.paged(), false, 'une seule page : pas de mode empilé');
-  assert.ok(simple.window.document.querySelector('style[data-ed-injected]') === null,
-    'pas de CSS de session pour un document simple');
+  assert.ok(simple.window.document.querySelector('style[data-ed-injected]') !== null,
+    'CSS de session posé dès la première page (tour de page transparent)');
 }
 
 console.log('OK — 6 groupes de tests de format passés.');

@@ -118,6 +118,38 @@ body {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
+.ed-lib-hint { margin: 6px 10px 2px; font-size: 12px; }
+#ed-lib-list .ed-lib-item[draggable="true"] { cursor: grab; }
+#ed-lib-list .ed-lib-item[draggable="true"]:hover { background: var(--hover); }
+
+/* aperçu au survol d'un élément de la bibliothèque */
+#ed-lib-preview {
+  position: fixed; z-index: 80; width: 250px; height: 180px;
+  background: var(--panel); border: 1px solid var(--line);
+  border-radius: var(--radius); box-shadow: 0 6px 24px rgba(0,0,0,.18);
+  overflow: hidden; pointer-events: none;
+}
+#ed-lib-preview iframe { width: 100%; height: 100%; border: 0; display: block; }
+
+/* panneaux latéraux : repliage et redimensionnement */
+#ed-lib, #ed-tree { position: relative; }
+.ed-panel-fold { padding: 2px 7px; min-height: 24px; font-size: 14px; }
+.ed-panel-resize {
+  position: absolute; top: 0; bottom: 0; width: 7px;
+  cursor: col-resize; z-index: 12;
+}
+.ed-panel-resize:hover { background: rgba(0,0,145,.14); }
+body.ed-panel-resizing { user-select: none; cursor: col-resize; }
+.ed-open-strip {
+  position: absolute; top: 50%; transform: translateY(-50%);
+  width: 16px; height: 64px; z-index: 45; cursor: pointer;
+  background: var(--panel); border: 1px solid var(--line); color: var(--muted);
+  font: 14px/1 system-ui, sans-serif; padding: 0;
+}
+#ed-lib-open { left: 0; border-radius: 0 var(--radius) var(--radius) 0; }
+#ed-tree-open { right: 0; border-radius: var(--radius) 0 0 var(--radius); }
+.ed-open-strip:hover { color: var(--accent); }
+#ed-stage { position: relative; }
 .ed-lib-del { padding: 4px 10px; }
 #ed-lib .ed-muted { font-size: 13px; margin: 6px 2px; }
 .ed-tree-row {

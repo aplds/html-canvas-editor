@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Canvas Studio</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=1.19">
+<link rel="stylesheet" href="style.css?v=1.20">
 </head>
 <body>
 
@@ -36,15 +36,14 @@
     <span class="ed-sep"></span>
     <button class="ed-btn ed-zoom" id="ed-btn-dark" data-i18n-title="btn-dark-t" title="Basculer le mode sombre">&#127769;</button>
     <button class="ed-btn ed-zoom" id="ed-btn-lang" data-i18n-title="btn-lang-t" title="Changer la langue de l'interface (FR/EN)">FR</button>
-    <button class="ed-btn ed-zoom" id="ed-btn-dark" data-i18n-title="btn-dark-t" title="Basculer le mode sombre">&#127769;</button>
-    <button class="ed-btn ed-zoom" id="ed-btn-lang" data-i18n-title="btn-lang-t" title="Changer la langue de l'interface (FR/EN)">FR</button>
   </div>
 </header>
 
 <div id="ed-stage">
   <aside id="ed-lib" hidden>
-    <div class="ed-panel-head"><strong data-i18n="lib-title">&Eacute;l&eacute;ments</strong><span id="ed-lib-count"></span></div>
+    <div class="ed-panel-head"><strong data-i18n="lib-title">&Eacute;l&eacute;ments</strong><span style="display:flex;align-items:center;gap:6px"><span id="ed-lib-count"></span><button class="ed-btn ed-panel-fold" id="ed-lib-fold" data-i18n-title="panel-fold-t" title="Replier ce panneau">&#8249;</button></span></div>
     <div class="ed-panel-tools"><button class="ed-btn" id="ed-btn-store" data-i18n="btn-store" disabled>Stocker la s&eacute;lection</button></div>
+    <p class="ed-muted ed-lib-hint" data-i18n="lib-hint">Glissez un &eacute;l&eacute;ment vers le document pour l'ins&eacute;rer.</p>
     <div id="ed-lib-list" class="ed-panel-body"></div>
   </aside>
   <div id="ed-empty">
@@ -65,7 +64,7 @@
   </div>
   <div id="ed-viewer" hidden><div id="ed-frame-wrap"><iframe id="ed-frame" title="Document"></iframe></div></div>
   <aside id="ed-tree" hidden>
-    <div class="ed-panel-head"><strong data-i18n="tree-title">Structure</strong></div>
+    <div class="ed-panel-head"><strong data-i18n="tree-title">Structure</strong><button class="ed-btn ed-panel-fold" id="ed-tree-fold" data-i18n-title="panel-fold-t" title="Replier ce panneau">&#8250;</button></div>
     <div class="ed-panel-tools">
       <input type="search" id="ed-tree-search" autocomplete="off" spellcheck="false" placeholder="Filtrer la structure&hellip;" data-i18n-ph="tree-search-ph">
       <button class="ed-btn" id="ed-btn-xpand" data-i18n="btn-xpand" data-i18n-title="xpand-t" title="D&eacute;plier toutes les branches de l'arbre">Tout d&eacute;plier</button>
@@ -75,6 +74,8 @@
     </div>
     <div id="ed-tree-list" class="ed-panel-body"></div>
   </aside>
+  <button id="ed-lib-open" class="ed-open-strip" hidden data-i18n-title="lib-open-t" title="Afficher les &eacute;l&eacute;ments">&#8249;</button>
+  <button id="ed-tree-open" class="ed-open-strip ed-open-right" hidden data-i18n-title="tree-open-t" title="Afficher la structure">&#8250;</button>
 </div>
 
 <div id="ed-hist" hidden>
@@ -91,7 +92,7 @@
 <div id="ed-toasts"></div>
 <footer id="ed-status-bar"><span id="ed-status">Pr&ecirc;t.</span></footer>
 
-<script src="xml.js?v=1.19"></script>
-<script src="app.js?v=1.19"></script>
+<script src="xml.js?v=1.20"></script>
+<script src="app.js?v=1.20"></script>
 </body>
 </html>
