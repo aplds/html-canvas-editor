@@ -172,6 +172,38 @@ body {
 #ed-ctxmenu .ed-ctx-item { padding: 8px 10px; font-size: 13px; border-radius: var(--radius); cursor: pointer; white-space: nowrap; }
 #ed-ctxmenu .ed-ctx-item:hover { background: var(--hover); }
 #ed-ctxmenu .ed-ctx-danger { color: var(--error); }
+.ed-ctx-check { display: inline-block; width: 16px; font-size: 12px; color: var(--accent); }
+
+/* ---- règles graduées et grille de cadrillage (aperçu) ---- */
+#ed-ruler-x, #ed-ruler-y, #ed-ruler-corner {
+  position: absolute; z-index: 6; background: var(--panel); overflow: hidden;
+}
+#ed-ruler-x { top: 0; left: 18px; height: 18px; border-bottom: 1px solid var(--line); }
+#ed-ruler-y { top: 18px; left: 0; width: 18px; border-right: 1px solid var(--line); }
+#ed-ruler-corner { top: 0; left: 0; width: 18px; height: 18px;
+  border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.ed-ruler-inner {
+  position: absolute; top: 0; left: 0; transform-origin: top left;
+  background-image:
+    repeating-linear-gradient(to right, var(--line-strong) 0 1px, transparent 1px 10px),
+    repeating-linear-gradient(to right, var(--muted) 0 1px, transparent 1px 50px);
+}
+.ed-ruler-inner-y {
+  background-image:
+    repeating-linear-gradient(to bottom, var(--line-strong) 0 1px, transparent 1px 10px),
+    repeating-linear-gradient(to bottom, var(--muted) 0 1px, transparent 1px 50px);
+}
+.ed-ruler-lab { position: absolute; font: 9px/1 system-ui, sans-serif; color: var(--muted); }
+#ed-ruler-x .ed-ruler-lab { bottom: 1px; }
+#ed-ruler-y .ed-ruler-lab { left: 2px; }
+#ed-grid {
+  position: absolute; z-index: 4; pointer-events: none;
+  background-image:
+    linear-gradient(to right, rgba(0,0,145,.16) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(0,0,145,.16) 1px, transparent 1px),
+    linear-gradient(to right, rgba(0,0,145,.34) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(0,0,145,.34) 1px, transparent 1px);
+}
 #ed-empty h2 { color: var(--ink); margin: 0 0 10px; font-size: 24px; }
 #ed-empty p { margin: 6px 0; max-width: 540px; font-size: 14px; }
 #ed-empty .ed-btn { font-size: 14px; padding: 7px 14px; min-height: 36px; }
