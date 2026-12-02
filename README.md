@@ -120,6 +120,11 @@ Visible uniquement en mode avancé.
   système par défaut ; il n'habille jamais le document affiché.
 - **Interface FR/EN** : bascule de langue, tous les textes de l'éditeur
   sont traduits.
+- **Ergonomie** : cibles tactiles confortables (30 px minimum), navigation
+  clavier visible (contour de focus), recherche instantanée dans le
+  panneau Structure, boutons « Tout déplier / Tout replier », zoom par
+  Ctrl+molette sur le document, recadrage automatique à l'ouverture des
+  panneaux, surimpression des panneaux sur les écrans étroits.
 - Les préférences (thème, langue) restent dans le ``localStorage`` du
   navigateur : rien n'est envoyé nulle part.
 

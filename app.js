@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.12';
+  var VERSION = '1.13';
 
   /* résolu relativement au script (pas à la page) : fiable quel que soit le dossier */
   var INJECT_URL = new URL('inject.js',
@@ -23,7 +23,7 @@
     fr: {
       'btn-open': 'Ouvrir un HTML',
       'btn-revert': 'Annuler',
-      'btn-revert-t': 'Abandonner toutes les retouches (Ctrl+Z / Ctrl+Y annulent mot à mot dans une zone)',
+      'btn-revert-t': 'Abandonner toutes les retouches. Ctrl+Z annule aussi la dernière action structurelle (suppression, insertion, déplacement, groupe) ; dans une zone de texte, Ctrl+Z annule mot à mot.',
       'btn-reset': 'Réinitialiser',
       'btn-reset-t': 'Vider le document chargé et revenir à l\u2019écran d\u2019accueil',
       'btn-export': 'Exporter',
@@ -32,8 +32,8 @@
       'btn-pdf-t': 'Exporter en PDF (Ctrl+P) : ouvre la boîte d\u2019impression, choisir « Enregistrer au format PDF ». Le format du fichier est respecté et les polices utilisées (même installées sur l\u2019ordinateur) sont embarquées dans le PDF.',
       'btn-tab': 'Ouvrir',
       'btn-tab-t': 'Ouvrir le rendu dans un onglet (impression : Ctrl+P, marges aucune, arrière-plans activés)',
-      'btn-zoom-in-t': 'Agrandir',
-      'btn-zoom-out-t': 'Réduire',
+      'btn-zoom-in-t': 'Agrandir (aussi Ctrl+molette sur le document)',
+      'btn-zoom-out-t': 'Réduire (aussi Ctrl+molette sur le document)',
       'btn-zoom-fit-t': 'Ajuster le zoom à la largeur de la fenêtre',
       'btn-adv': 'Avancé',
       'btn-adv-t': 'Mode avancé optionnel : sélection (clic, Maj+clic, lasso), groupes, déplacement, redimensionnement, suppression. Double-clic pour éditer un texte ou entrer dans un groupe, Échap pour désélectionner. Le mode texte seul reste le mode par défaut.',
@@ -93,12 +93,18 @@
       'ctx-del': 'Supprimer',
       'ctx-rename': 'Renommer\u2026',
       'tree-rename-t': 'Double-cliquez pour renommer l\u2019élément',
-      'tree-fold-t': 'Déplier / replier la branche'
+      'tree-fold-t': 'Déplier / replier la branche',
+      'tree-search-ph': 'Filtrer la structure…',
+      'btn-xpand': 'Tout déplier',
+      'btn-foldall': 'Tout replier',
+      'xpand-t': 'Déplier toutes les branches de l\u2019arbre',
+      'foldall-t': 'Replier toutes les branches de l\u2019arbre',
+      'tree-nomatch': 'Aucun élément ne correspond au filtre.'
     },
     en: {
       'btn-open': 'Open an HTML file',
       'btn-revert': 'Revert',
-      'btn-revert-t': 'Discard all edits (Ctrl+Z / Ctrl+Y undo word by word within a zone)',
+      'btn-revert-t': 'Discard all edits. Ctrl+Z also undoes the last structural action (delete, insert, move, group); inside a text zone, Ctrl+Z undoes word by word.',
       'btn-reset': 'Reset',
       'btn-reset-t': 'Clear the loaded document and return to the welcome screen',
       'btn-export': 'Export',
@@ -107,8 +113,8 @@
       'btn-pdf-t': 'Export to PDF (Ctrl+P): opens the print dialog, choose "Save as PDF". The file format is respected and the fonts used (even those installed on the computer) are embedded in the PDF.',
       'btn-tab': 'Open',
       'btn-tab-t': 'Open the rendering in a tab (printing: Ctrl+P, no margins, background graphics enabled)',
-      'btn-zoom-in-t': 'Zoom in',
-      'btn-zoom-out-t': 'Zoom out',
+      'btn-zoom-in-t': 'Zoom in (or Ctrl+wheel over the document)',
+      'btn-zoom-out-t': 'Zoom out (or Ctrl+wheel over the document)',
       'btn-zoom-fit-t': 'Fit zoom to the window width',
       'btn-adv': 'Advanced',
       'btn-adv-t': 'Optional advanced mode: selection (click, Shift+click, lasso), groups, move, resize, remove. Double-click to edit a text or enter a group, Esc to deselect. Text-only mode remains the default.',
@@ -168,7 +174,13 @@
       'ctx-del': 'Delete',
       'ctx-rename': 'Rename\u2026',
       'tree-rename-t': 'Double-click to rename the element',
-      'tree-fold-t': 'Expand / collapse the branch'
+      'tree-fold-t': 'Expand / collapse the branch',
+      'tree-search-ph': 'Filter the structure…',
+      'btn-xpand': 'Expand all',
+      'btn-foldall': 'Collapse all',
+      'xpand-t': 'Expand every branch of the tree',
+      'foldall-t': 'Collapse every branch of the tree',
+      'tree-nomatch': 'No element matches this filter.'
     }
   };
 
@@ -231,6 +243,7 @@
     lang: 'fr',
     dark: false,
     elements: [],                 /* bibliothèque : [{ id, label, html }] */
+    treeFilter: '',              /* filtre texte du panneau Structure */
     renderedHtml: '',
     pageW: 794, pageH: 1123       /* format courant, adapté au fichier ouvert */
   };
@@ -556,6 +569,7 @@
     el.btnAdv.setAttribute('aria-pressed', state.advanced ? 'true' : 'false');
     postAdvanced(state.advanced);
     updatePanels();
+    fitZoom();                   /* la largeur utile change avec les panneaux */
     if (state.advanced) {
       toast(t('adv-hint'));
       postToDoc({ kind: 'tree-request' });
@@ -636,11 +650,19 @@
     lastTreeNodes = nodes || [];
     var list = el.treeList;
     list.textContent = '';
+    var visible = 0;
     lastTreeNodes.forEach(function (n, i) {
       var row = document.createElement('div');
       row.className = 'ed-tree-row' + (n.sel ? ' ed-tree-on' : '') +
         (n.locked ? ' ed-tree-lock' : '');
       row.style.paddingLeft = (8 + n.depth * 14) + 'px';
+      /* filtre texte : la ligne est masquée, jamais retirée, ainsi les
+         index envoyés au document restent valides */
+      if (state.treeFilter) {
+        var hay = (n.name + ' ' + (n.hint || '')).toLowerCase();
+        if (hay.indexOf(state.treeFilter) === -1) { row.style.display = 'none'; }
+        else { visible++; }
+      } else { visible++; }
       var fo = document.createElement('button');
       fo.className = 'ed-tree-fold' + (n.kids ? '' : ' ed-tree-leaf');
       fo.type = 'button';
@@ -696,6 +718,12 @@
       row.appendChild(hint); row.appendChild(lk); row.appendChild(dl);
       list.appendChild(row);
     });
+    if (state.treeFilter && !visible) {
+      var nm = document.createElement('p');
+      nm.className = 'ed-muted';
+      nm.textContent = t('tree-nomatch');
+      list.appendChild(nm);
+    }
     /* suivre la sélection : la ligne active reste visible */
     var on = list.querySelector('.ed-tree-on');
     if (on && on.scrollIntoView) { try { on.scrollIntoView({ block: 'nearest' }); } catch (e) { /* repli */ } }
@@ -779,7 +807,12 @@
       n.textContent = t(n.getAttribute('data-i18n'));
     });
     document.querySelectorAll('[data-i18n-title]').forEach(function (n) {
-      n.setAttribute('title', t(n.getAttribute('data-i18n-title')));
+      var v = t(n.getAttribute('data-i18n-title'));
+      n.setAttribute('title', v);
+      if (!n.hasAttribute('aria-label')) { n.setAttribute('aria-label', v); }
+    });
+    document.querySelectorAll('[data-i18n-ph]').forEach(function (n) {
+      n.setAttribute('placeholder', t(n.getAttribute('data-i18n-ph')));
     });
   }
   function setLang(lang) {
@@ -833,6 +866,26 @@
     });
     el.btnGroup.addEventListener('click', function () { postToDoc({ kind: 'group' }); });
     el.btnUngroup.addEventListener('click', function () { postToDoc({ kind: 'ungroup' }); });
+    el.treeSearch = $('ed-tree-search');
+    el.treeSearch.addEventListener('input', function () {
+      state.treeFilter = (el.treeSearch.value || '').trim().toLowerCase();
+      renderTree(lastTreeNodes);
+    });
+    el.treeSearch.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') {
+        el.treeSearch.value = '';
+        state.treeFilter = '';
+        renderTree(lastTreeNodes);
+      }
+    });
+    $('ed-btn-xpand').addEventListener('click', function () { postToDoc({ kind: 'expand-all' }); });
+    $('ed-btn-foldall').addEventListener('click', function () { postToDoc({ kind: 'fold-all' }); });
+    /* Ctrl+molette sur le document : zoom direct, sans les boutons */
+    el.viewer.addEventListener('wheel', function (e) {
+      if (!(e.ctrlKey || e.metaKey)) { return; }
+      e.preventDefault();
+      setZoom(state.zoom + (e.deltaY < 0 ? 0.1 : -0.1), true);
+    }, { passive: false });
     /* fermer le menu contextuel dès qu'on clique ailleurs */
     document.addEventListener('mousedown', function (e) {
       if (ctxEl && !(e.target && e.target.closest && e.target.closest('#ed-ctxmenu'))) { closeTreeCtx(); }

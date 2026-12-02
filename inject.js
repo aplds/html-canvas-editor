@@ -509,6 +509,20 @@
     }
     return out;
   }
+  /* déplier / replier tout (boutons du panneau Structure) */
+  function expandAllTree() {
+    document.body.querySelectorAll('*').forEach(function (el) {
+      if (!el.hasAttribute('data-ed-injected') && !(el.matches && el.matches(NOS))) {
+        openSet.add(el);
+      }
+    });
+    treeChanged();
+  }
+  function foldAllTree() {
+    openSet = new WeakSet();   /* tout se replie ; la sélection révèle son chemin */
+    treeChanged();
+  }
+
   /* sélectionner un élément dans la page déplie le chemin qui y mène */
   function revealSel() {
     advSelArr.forEach(function (el) {
@@ -914,6 +928,8 @@
     }
     else if (m.kind === 'insert-element') { insertElementHtml(m.html); }
     else if (m.kind === 'tree-request') { treeChanged(); }
+    else if (m.kind === 'expand-all') { expandAllTree(); }
+    else if (m.kind === 'fold-all') { foldAllTree(); }
   });
 
   /* ---------- événements ---------- */
