@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.14';
+  var VERSION = '1.15';
 
   /* résolu relativement au script (pas à la page) : fiable quel que soit le dossier */
   var INJECT_URL = new URL('inject.js',
@@ -70,6 +70,29 @@
       'resume': 'Reprendre',
       'resume-t': 'Brouillon non exporté du ',
       'resume-x-t': 'Oublier ce brouillon local',
+      'btn-save': 'Enregistrer',
+      'btn-save-t': 'T\u00E9l\u00E9charger le fichier de travail .xml et cr\u00E9er une version : chaque enregistrement ajoute une version \u00E0 l\u2019historique du document',
+      'saved-new': 'Document enregistr\u00E9 \u2714 (nouvelle version)',
+      'saved-same': 'Document enregistr\u00E9 \u2714',
+      'btn-hist': 'Historique',
+      'btn-hist-t': 'Versions et branches du document : restaurer, bifurquer, basculer',
+      'hist-title': 'Historique',
+      'hist-close-t': 'Fermer',
+      'hist-branch': 'Branche',
+      'hist-none': 'Aucune version pour l\u2019instant : \u00AB Enregistrer \u00BB cr\u00E9e une version \u00E0 chaque enregistrement du fichier .xml.',
+      'hist-trunc': 'Versions plus anciennes tronqu\u00E9es (30 versions conserv\u00E9es au maximum).',
+      'act-restore': 'Restaurer',
+      'act-fork': 'Bifurquer',
+      'act-switch': 'Basculer',
+      'fork-prompt': 'Nom de la nouvelle branche ?',
+      'branch-invalid': 'Nom de branche invalide ou d\u00E9j\u00E0 pris.',
+      'confirm-restore': 'Restaurer cette version ? Les retouches non enregistr\u00E9es seront perdues.',
+      'confirm-switch': 'Basculer vers cette branche ? Les retouches non enregistr\u00E9es seront perdues.',
+      'restored': 'Version restaur\u00E9e \u2714',
+      'switched': 'Branche active :',
+      'lib-assets': 'Formes du document',
+      'commit-note': 'Enregistrement',
+      'xml-invalid': 'Fichier .xml illisible ou incompatible.',
       'confirm-open': 'Des retouches non exportées seront perdues. Continuer ?',
       'confirm-revert': 'Abandonner vos retouches ?',
       'confirm-reset': 'Fermer le document ? Les retouches non exportées seront perdues.',
@@ -156,6 +179,29 @@
       'resume': 'Resume',
       'resume-t': 'Unexported draft from ',
       'resume-x-t': 'Discard this local draft',
+      'btn-save': 'Save',
+      'btn-save-t': 'Download the .xml working file and create a version: each save adds a version to the document history',
+      'saved-new': 'Document saved \u2714 (new version)',
+      'saved-same': 'Document saved \u2714',
+      'btn-hist': 'History',
+      'btn-hist-t': 'Document versions and branches: restore, fork, switch',
+      'hist-title': 'History',
+      'hist-close-t': 'Close',
+      'hist-branch': 'Branch',
+      'hist-none': 'No version yet: "Save" records a version each time the .xml file is saved.',
+      'hist-trunc': 'Older versions truncated (at most 30 versions kept).',
+      'act-restore': 'Restore',
+      'act-fork': 'Fork',
+      'act-switch': 'Switch',
+      'fork-prompt': 'Name of the new branch?',
+      'branch-invalid': 'Invalid or already taken branch name.',
+      'confirm-restore': 'Restore this version? Unsaved edits will be lost.',
+      'confirm-switch': 'Switch to this branch? Unsaved edits will be lost.',
+      'restored': 'Version restored \u2714',
+      'switched': 'Active branch:',
+      'lib-assets': 'Document shapes',
+      'commit-note': 'Save',
+      'xml-invalid': 'Unreadable or unsupported .xml file.',
       'confirm-open': 'Unexported edits will be lost. Continue?',
       'confirm-revert': 'Discard your edits?',
       'confirm-reset': 'Close the document? Unexported edits will be lost.',
@@ -254,6 +300,8 @@
     dark: false,
     elements: [],                 /* bibliothèque : [{ id, label, html }] */
     treeFilter: '',              /* filtre texte du panneau Structure */
+    hist: null,                  /* mod\u00E8le CanvasXML : versions, branches, assets */
+    histView: '',                /* branche affich\u00E9e dans la modale Historique */
     renderedHtml: '',
     pageW: 794, pageH: 1123       /* format courant, adapté au fichier ouvert */
   };
@@ -418,21 +466,49 @@
     state.fileHtml = text;
     state.savedHtml = text;
     state.nom = (fileName || 'document').replace(/\.html?$/i, '');
+    state.hist = CanvasXML.makeModel(state.nom, text);
     updateHeader();
     renderDoc(text);
+    toast(t('doc-opened'));
+  }
+
+  /* ouverture d'un fichier de travail .xml : document + historique + formes */
+  function openXml(text, fileName) {
+    if (state.dirty && !confirmDialog(t('confirm-open'))) { return; }
+    var model;
+    try { model = CanvasXML.parse(text, window); }
+    catch (err) { toast(t('xml-invalid'), 'err'); return; }
+    state.hist = model;
+    state.fileHtml = model.body;
+    state.savedHtml = CanvasXML.headBody(model) || model.body;
+    state.nom = model.meta.name ||
+      (fileName || 'document').replace(/\.xml$/i, '').replace(/\.html?$/i, '');
+    state.histView = model.current;
+    updateHeader();
+    renderDoc(model.body);
     toast(t('doc-opened'));
   }
 
   function depositFile(file) {
     if (!file) { return; }
     if (file.size > 4 * 1024 * 1024) { toast(t('too-big'), 'err'); return; }
-    file.text().then(function (text) { openText(text, file.name); });
+    file.text().then(function (text) {
+      if (/\.xml$/i.test(file.name) || CanvasXML.looksLikeCanvasXml(text)) {
+        openXml(text, file.name);
+      } else {
+        openText(text, file.name);
+      }
+    });
   }
 
   function loadDemo() {
-    fetch('demo/sample.html').then(function (r) { return r.text(); })
-      .then(function (tt) { openText(tt, 'exemple.html'); })
-      .catch(function () { toast(t('demo-missing'), 'err'); });
+    fetch('demo/sample.xml').then(function (r) { return r.text(); })
+      .then(function (tt) { openXml(tt, 'exemple.xml'); })
+      .catch(function () {
+        fetch('demo/sample.html').then(function (r) { return r.text(); })
+          .then(function (tt) { openText(tt, 'exemple.html'); })
+          .catch(function () { toast(t('demo-missing'), 'err'); });
+      });
   }
 
   /* ---------- annulation / réinitialisation / export ---------- */
@@ -453,6 +529,7 @@
     if ((ld && ld.isDirty() || state.dirty) && !confirmDialog(t('confirm-reset'))) { return; }
     state.fileHtml = '';
     state.savedHtml = '';
+    state.hist = CanvasXML.makeModel('', '');
     state.renderedHtml = '';
     state.nom = '';
     state.dirty = false;
@@ -481,31 +558,53 @@
     toast(t('reset-done'));
   }
 
+  function downloadBlob(content, fileName, mime) {
+    var blob = new Blob([content], { type: mime || 'text/html;charset=utf-8' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+  }
+
   function exportHtml(openTab) {
     var ld = frameLD();
     var out = ld ? ld.serialize() : (state.savedHtml || state.fileHtml);
     if (!out) { toast(t('nothing'), 'err'); return; }
-    var blob = new Blob([out], { type: 'text/html;charset=utf-8' });
-    var url = URL.createObjectURL(blob);
     if (openTab) {
+      var url = URL.createObjectURL(new Blob([out], { type: 'text/html;charset=utf-8' }));
       var w = window.open(url, '_blank');
       if (!w) { toast(t('popup-blocked'), 'err'); }
       setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
       return;
     }
-    var a = document.createElement('a');
-    a.href = url;
-    a.download = sanitizeFileName(state.nom) + '.html';
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+    downloadBlob(out, sanitizeFileName(state.nom) + '.html');
     state.savedHtml = out;       /* l'état exporté devient la référence d'annulation */
     state.dirty = false;
     el.saveDot.hidden = true;
-    autoSaveClear();             /* le fichier est sorti : plus besoin du brouillon */
     updateStatus();
     toast(t('exported'));
+  }
+
+  /* Enregistrer : t\u00E9l\u00E9charge le fichier de travail .xml ; chaque
+     enregistrement engage une version dans l'historique du document. */
+  function saveXml() {
+    if (!state.renderedHtml || !state.hist) { toast(t('nothing'), 'err'); return; }
+    var ld = frameLD();
+    var out = ld ? ld.serialize() : (state.savedHtml || state.fileHtml);
+    if (!out) { toast(t('nothing'), 'err'); return; }
+    state.hist.meta.name = state.nom || state.hist.meta.name;
+    var c = CanvasXML.commit(state.hist, out, t('commit-note'), 'user');
+    state.savedHtml = out;
+    state.dirty = false;
+    el.saveDot.hidden = true;
+    downloadBlob(CanvasXML.serialize(state.hist),
+      sanitizeFileName(state.nom || 'document') + '.xml', 'application/xml;charset=utf-8');
+    autoSaveClear();             /* le fichier de travail est sorti */
+    toast(c ? t('saved-new') : t('saved-same'));
   }
 
   /* Export PDF : copie propre + impression ; le navigateur embarque les
@@ -664,6 +763,30 @@
     secB.textContent = t('lib-builtin');
     list.appendChild(secB);
     DEFAULT_ELEMENTS.forEach(function (it) { list.appendChild(libRow(it, false)); });
+    if (state.hist && state.hist.assets && state.hist.assets.length) {
+      var secA = document.createElement('div');
+      secA.className = 'ed-lib-sec';
+      secA.textContent = t('lib-assets');
+      list.appendChild(secA);
+      state.hist.assets.forEach(function (a) {
+        var row = document.createElement('div');
+        row.className = 'ed-lib-item';
+        var nm = document.createElement('span');
+        nm.className = 'ed-lib-name';
+        nm.textContent = a.label || a.id;
+        nm.title = a.id;
+        var bIns = document.createElement('button');
+        bIns.className = 'ed-btn';
+        bIns.textContent = t('btn-insert');
+        bIns.addEventListener('click', function () {
+          if (!state.renderedHtml) { return; }
+          postToDoc({ kind: 'insert-element', html: a.html });
+          toast(t('inserted'));
+        });
+        row.appendChild(nm); row.appendChild(bIns);
+        list.appendChild(row);
+      });
+    }
     if (state.elements.length) {
       var secS = document.createElement('div');
       secS.className = 'ed-lib-sec';
@@ -847,12 +970,15 @@
   function autoSaveNow() {
     autoSaveTimer = 0;
     var ld = frameLD();
-    if (!ld || !state.renderedHtml) { return; }
+    if (!ld || !state.renderedHtml || !state.hist) { return; }
     var out = ld.serialize();
     if (!out) { return; }
-    store('ed-autosave', JSON.stringify({
-      n: state.nom || t('untitled'), h: out, t: Date.now()
-    }));
+    state.hist.body = out;       /* corps de travail \u00E0 jour, sans version */
+    try {
+      store('ed-autosave', JSON.stringify({
+        v: 2, x: CanvasXML.serialize(state.hist), t: Date.now()
+      }));
+    } catch (e) { /* silencieux */ }
   }
   function autoSaveSoon() {
     if (autoSaveTimer) { clearTimeout(autoSaveTimer); }
@@ -863,9 +989,17 @@
     if (!raw) { return null; }
     try {
       var o = JSON.parse(raw);
-      if (!o || !looksLikeHtml(o.h)) { autoSaveClear(); return null; }
-      return o;
-    } catch (e) { return null; }
+      if (o && o.v === 2 && typeof o.x === 'string' && CanvasXML.looksLikeCanvasXml(o.x)) {
+        return o;
+      }
+      if (o && looksLikeHtml(o.h)) { return o; }   /* brouillon v1 (html seul) */
+      autoSaveClear();
+    } catch (e) { /* silencieux */ }
+    return null;
+  }
+  function autosaveName(xml) {
+    var m = /<name><!\[CDATA\[([\s\S]*?)\]\]>/.exec(xml || '');
+    return m ? m[1] : '';
   }
   function updateResumeBar() {
     var o = readAutosave();
@@ -876,8 +1010,149 @@
       d = new Date(o.t || Date.now())
         .toLocaleString(state.lang === 'en' ? 'en-US' : 'fr-FR');
     } catch (e) { /* formatage indisponible */ }
-    el.btnResume.textContent = t('resume') + ' \u00AB ' + (o.n || t('untitled')) + ' \u00BB';
+    var nm = o.v === 2 ? autosaveName(o.x) : o.n;
+    el.btnResume.textContent = t('resume') + ' \u00AB ' + (nm || t('untitled')) + ' \u00BB';
     el.btnResume.title = t('resume-t') + d;
+  }
+
+  /* ---------- historique : versions et branches ---------- */
+
+  function dirtyNow() {
+    var ld = frameLD();
+    return !!(state.dirty || (ld && ld.isDirty()));
+  }
+  function openHist() {
+    if (!state.renderedHtml || !state.hist) { return; }
+    state.histView = state.hist.current;
+    el.hist.hidden = false;
+    renderHist();
+  }
+  function closeHist() { el.hist.hidden = true; }
+  function renderHist() {
+    var m = state.hist;
+    var bc = el.histBranches;
+    bc.textContent = '';
+    m.branches.forEach(function (b) {
+      var chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'ed-hist-chip' + (b.name === state.histView ? ' ed-on' : '');
+      chip.textContent = b.name;
+      chip.addEventListener('click', function () { state.histView = b.name; renderHist(); });
+      bc.appendChild(chip);
+    });
+    var plus = document.createElement('button');
+    plus.type = 'button';
+    plus.className = 'ed-hist-chip';
+    plus.textContent = '+ ' + t('hist-branch');
+    plus.title = t('act-fork');
+    plus.addEventListener('click', function () { forkCommit(null); });
+    bc.appendChild(plus);
+    if (state.histView !== m.current) {
+      var sw = document.createElement('button');
+      sw.type = 'button';
+      sw.className = 'ed-btn';
+      sw.textContent = t('act-switch') + ' \u00AB ' + state.histView + ' \u00BB';
+      sw.addEventListener('click', function () { switchBranch(state.histView, true); });
+      bc.appendChild(sw);
+    }
+    var vs = el.histVersions;
+    vs.textContent = '';
+    var lg = CanvasXML.lineage(m, state.histView);
+    if (!lg.length) {
+      var p = document.createElement('p');
+      p.className = 'ed-muted';
+      p.textContent = t('hist-none');
+      vs.appendChild(p);
+      return;
+    }
+    lg.forEach(function (c, i) {
+      var row = document.createElement('div');
+      row.className = 'ed-hist-row';
+      var meta = document.createElement('div');
+      meta.className = 'ed-hist-meta';
+      var note = document.createElement('div');
+      note.className = 'ed-hist-note';
+      note.textContent = c.note || c.id;
+      var sub = document.createElement('div');
+      sub.className = 'ed-hist-sub';
+      var when = '';
+      try { when = new Date(c.time).toLocaleString(state.lang === 'en' ? 'en-US' : 'fr-FR'); } catch (e) { /* repli */ }
+      sub.textContent = c.id + ' \u00B7 ' + when + ' \u00B7 ' + c.by;
+      meta.appendChild(note); meta.appendChild(sub);
+      var acts = document.createElement('div');
+      acts.className = 'ed-hist-acts';
+      var bR = document.createElement('button');
+      bR.type = 'button'; bR.className = 'ed-btn'; bR.textContent = t('act-restore');
+      bR.addEventListener('click', function () { restoreCommit(c.id, true); });
+      var bF = document.createElement('button');
+      bF.type = 'button'; bF.className = 'ed-btn'; bF.textContent = t('act-fork');
+      bF.addEventListener('click', function () { forkCommit(c.id); });
+      acts.appendChild(bR); acts.appendChild(bF);
+      row.appendChild(meta); row.appendChild(acts);
+      vs.appendChild(row);
+      if (i === lg.length - 1 && c.parent) {
+        var tr = document.createElement('div');
+        tr.className = 'ed-hist-trunc';
+        tr.textContent = t('hist-trunc');
+        vs.appendChild(tr);
+      }
+    });
+  }
+  /* restaurer une version : le corps redevient celui de la version choisie,
+     la branche courante ne change pas (l'enregistrement suivant engage la
+     fusion manuelle dans la branche courante) */
+  function restoreCommit(id, ask) {
+    var c = null;
+    state.hist.commits.forEach(function (x) { if (x.id === id) { c = x; } });
+    if (!c) { return false; }
+    if (ask && dirtyNow() && !confirmDialog(t('confirm-restore'))) { return false; }
+    renderDoc(c.body);
+    state.savedHtml = c.body;
+    state.dirty = false;
+    el.saveDot.hidden = true;
+    if (!el.hist.hidden) { renderHist(); }
+    toast(t('restored'));
+    return true;
+  }
+  function switchBranch(name, ask) {
+    var m = state.hist;
+    if (!name || name === m.current) { return false; }
+    if (ask && dirtyNow() && !confirmDialog(t('confirm-switch'))) { return false; }
+    m.current = name;
+    var body = CanvasXML.headBody(m) || m.body;
+    m.body = body;
+    state.fileHtml = body;
+    state.savedHtml = body;
+    state.dirty = false;
+    el.saveDot.hidden = true;
+    state.histView = name;
+    renderDoc(body);
+    if (!el.hist.hidden) { renderHist(); }
+    toast(t('switched') + ' \u00AB ' + name + ' \u00BB');
+    return true;
+  }
+  /* appliquer une branche nouvellement cr\u00E9\u00E9e : le corps suit sa t\u00EAte */
+  function applyBranch(nb) {
+    var body = CanvasXML.headBody(state.hist) || state.hist.body;
+    state.hist.body = body;
+    state.fileHtml = body;
+    state.savedHtml = body;
+    state.dirty = false;
+    el.saveDot.hidden = true;
+    state.histView = nb.name;
+    renderDoc(body);
+    if (!el.hist.hidden) { renderHist(); }
+    toast(t('switched') + ' \u00AB ' + nb.name + ' \u00BB');
+    return nb;
+  }
+  /* bifurquer : nouvelle branche depuis une version (ou la t\u00EAte courante) */
+  function forkCommit(fromId) {
+    if (dirtyNow() && !confirmDialog(t('confirm-switch'))) { return; }
+    var nm = window.prompt(t('fork-prompt'));
+    if (nm === null) { return; }
+    var nb = CanvasXML.addBranch(state.hist, nm, fromId);
+    if (!nb) { toast(t('branch-invalid'), 'err'); return; }
+    applyBranch(nb);
   }
 
   /* ---------- langue / thème ---------- */
@@ -929,6 +1204,9 @@
     el.btnGroup = $('ed-btn-group'); el.btnUngroup = $('ed-btn-ungroup');
     el.resumeWrap = $('ed-resume'); el.btnResume = $('ed-btn-resume');
     el.btnResumeX = $('ed-btn-resume-x');
+    el.btnSave = $('ed-btn-save'); el.btnHist = $('ed-btn-hist');
+    el.hist = $('ed-hist'); el.histBranches = $('ed-hist-branches');
+    el.histVersions = $('ed-hist-versions');
 
     $('ed-btn-revert').addEventListener('click', revert);
     $('ed-btn-reset').addEventListener('click', resetDoc);
@@ -949,11 +1227,18 @@
     el.btnResume.addEventListener('click', function () {
       var o = readAutosave();
       if (!o) { updateResumeBar(); return; }
-      openText(o.h, (o.n || 'document') + '.html');
+      if (o.v === 2) { openXml(o.x, null); }
+      else { openText(o.h, (o.n || 'document') + '.html'); }
     });
     el.btnResumeX.addEventListener('click', function () {
       autoSaveClear();
       updateResumeBar();
+    });
+    el.btnSave.addEventListener('click', saveXml);
+    el.btnHist.addEventListener('click', openHist);
+    $('ed-btn-hist-close').addEventListener('click', closeHist);
+    el.hist.addEventListener('click', function (e) {
+      if (e.target === el.hist) { closeHist(); }
     });
     el.btnGroup.addEventListener('click', function () { postToDoc({ kind: 'group' }); });
     el.btnUngroup.addEventListener('click', function () { postToDoc({ kind: 'ungroup' }); });
@@ -985,6 +1270,7 @@
 
     /* Ctrl+S : export HTML ; Ctrl+P : export PDF (depuis la page) */
     document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && !el.hist.hidden) { closeHist(); }
       if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S')) {
         e.preventDefault();
         exportHtml(false);
@@ -1066,6 +1352,43 @@
     renderLib();
     updateLibCount();
     updateResumeBar();
+
+    /* API agent : piloter l'historique depuis la page (voir SKILL.md) */
+    window.ED = {
+      version: VERSION,
+      history: {
+        branches: function () { return state.hist ? state.hist.branches.slice() : []; },
+        current: function () { return state.hist ? state.hist.current : null; },
+        log: function (branch) {
+          if (!state.hist) { return []; }
+          return CanvasXML.lineage(state.hist, branch || state.hist.current)
+            .map(function (c) {
+              return { id: c.id, parent: c.parent, time: c.time, by: c.by, note: c.note };
+            });
+        },
+        commit: function (note, by) {
+          if (!state.renderedHtml || !state.hist) { return null; }
+          var ld = frameLD();
+          var out = ld ? ld.serialize() : (state.savedHtml || state.fileHtml);
+          if (!out) { return null; }
+          state.hist.meta.name = state.nom || state.hist.meta.name;
+          var c = CanvasXML.commit(state.hist, out, note || t('commit-note'), by || 'agent');
+          state.savedHtml = out;
+          state.dirty = false;
+          el.saveDot.hidden = true;
+          if (!el.hist.hidden) { renderHist(); }
+          return c ? { id: c.id, time: c.time } : null;
+        },
+        checkout: function (id) { return restoreCommit(id, false); },
+        branch: function (name, fromId) {
+          if (!state.hist) { return null; }
+          var nb = CanvasXML.addBranch(state.hist, name, fromId);
+          return nb ? applyBranch(nb) : null;
+        },
+        switch: function (name) { return switchBranch(name, false); }
+      },
+      save: function () { saveXml(); }
+    };
 
     setZoom(1, false);
   }

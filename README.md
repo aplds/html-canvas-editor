@@ -134,9 +134,21 @@ Visible uniquement en mode avancé.
 - **Blocs intégrés** : la bibliothèque propose des blocs prêts à
   insérer (en-tête, paragraphe, carte, liste, citation, pied), toujours
   disponibles, à côté des éléments stockés depuis le document.
-- **Brouillon local** : le document en cours d'édition est sauvegardé
-  automatiquement dans le navigateur ; l'écran d'accueil propose de le
-  reprendre. Le brouillon disparaît dès l'export.
+- **Brouillon local** : le document en cours d'édition (corps, formes et
+  historique) est sauvegardé automatiquement dans le navigateur ; l'écran
+  d'accueil propose de le reprendre. Le brouillon disparaît dès
+  l'enregistrement du fichier de travail.
+- **Fichier de travail .xml** : le format d'échange de l'outil est un
+  document XML neutre contenant le corps HTML, les formes graphiques
+  réutilisables (SVG) et l'historique des versions. L'import et l'export
+  HTML restent disponibles (Legacy). Référence complète :
+  [docs/format-xml.md](docs/format-xml.md) ; mode d'emploi pour agents :
+  [SKILL.md](SKILL.md).
+- **Historique et branches** : chaque enregistrement (.xml) engage une
+  version (snapshot complet, 30 versions conservées au maximum). La
+  fenêtre Historique permet de restaurer une version, de bifurquer
+  (nouvelle branche depuis n'importe quelle version) et de basculer
+  entre les branches ; l'API window.ED pilote le tout depuis un agent.
 - Les préférences (thème, langue) restent dans le ``localStorage`` du
   navigateur : rien n'est envoyé nulle part.
 
@@ -144,7 +156,8 @@ Visible uniquement en mode avancé.
 
 Dépôt : <https://github.com/aplds/html-canvas-editor>
 
-- `index.html`, `style.css`, `app.js` : l'éditeur.
+- `index.html`, `style.css`, `app.js`, `xml.js` : l'éditeur et sa
+  couche format .xml.
 - `inject.js` : script injecté dans le document rendu (marquage des zones,
   mode avancé, détection du format, sérialisation).
 - `demo/sample.html` : document d'exemple.

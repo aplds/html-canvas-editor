@@ -20,11 +20,12 @@
   </div>
   <div id="ed-actions">
     <label class="ed-btn ed-primary" for="ed-file" data-i18n="btn-open">Ouvrir un HTML</label>
-    <input type="file" id="ed-file" accept=".html,.htm,text/html" hidden>
+    <input type="file" id="ed-file" accept=".html,.htm,.xml,text/html,application/xml" hidden>
     <button class="ed-btn" id="ed-btn-revert" data-i18n="btn-revert" data-i18n-title="btn-revert-t" title="Abandonner toutes les retouches (Ctrl+Z / Ctrl+Y annulent mot &agrave; mot dans une zone)">Annuler</button>
     <button class="ed-btn" id="ed-btn-reset" data-i18n="btn-reset" data-i18n-title="btn-reset-t" title="Vider le document charg&eacute; et revenir &agrave; l'&eacute;cran d'accueil">R&eacute;initialiser</button>
     <span class="ed-sep"></span>
-    <button class="ed-btn ed-primary" id="ed-btn-export" data-i18n="btn-export" data-i18n-title="btn-export-t" title="T&eacute;l&eacute;charger le .html (Ctrl+S)">Exporter</button>
+    <button class="ed-btn ed-primary" id="ed-btn-save" data-i18n="btn-save" data-i18n-title="btn-save-t" title="Enregistrer le fichier de travail .xml et cr&eacute;er une version">Enregistrer</button>
+    <button class="ed-btn" id="ed-btn-export" data-i18n="btn-export" data-i18n-title="btn-export-t" title="T&eacute;l&eacute;charger le .html (Ctrl+S)">Exporter</button>
     <button class="ed-btn" id="ed-btn-pdf" data-i18n="btn-pdf" data-i18n-title="btn-pdf-t" title="Exporter en PDF (Ctrl+P) : ouvre la bo&icirc;te d'impression, choisir &laquo; Enregistrer au format PDF &raquo;. Le format du fichier est respect&eacute; et les polices utilis&eacute;es (m&ecirc;me install&eacute;es sur l'ordinateur) sont embarqu&eacute;es dans le PDF.">Exporter PDF</button>
     <button class="ed-btn" id="ed-btn-tab" data-i18n="btn-tab" data-i18n-title="btn-tab-t" title="Ouvrir le rendu dans un onglet (impression : Ctrl+P, marges aucune, arri&egrave;re-plans activ&eacute;s)">Ouvrir</button>
     <span class="ed-sep"></span>
@@ -32,6 +33,8 @@
     <span id="ed-zoom-label">100%</span>
     <button class="ed-btn ed-zoom" id="ed-zoom-in" data-i18n-title="btn-zoom-in-t" title="Agrandir">+</button>
     <button class="ed-btn ed-zoom" id="ed-zoom-fit" data-i18n-title="btn-zoom-fit-t" title="Ajuster le zoom &agrave; la largeur de la fen&ecirc;tre">&harr;</button>
+    <span class="ed-sep"></span>
+    <button class="ed-btn" id="ed-btn-hist" data-i18n="btn-hist" data-i18n-title="btn-hist-t" title="Versions et branches du document">Historique</button>
     <span class="ed-sep"></span>
     <button class="ed-btn" id="ed-btn-adv" aria-pressed="false" data-i18n="btn-adv" data-i18n-title="btn-adv-t" title="Mode avanc&eacute; optionnel : s&eacute;lectionner, d&eacute;placer, redimensionner ou retirer des &eacute;l&eacute;ments. Double-clic pour &eacute;diter un texte, &Eacute;chap pour d&eacute;s&eacute;lectionner. Le mode texte seul reste le mode par d&eacute;faut.">Avanc&eacute;</button>
     <span class="ed-sep"></span>
@@ -76,10 +79,21 @@
   </aside>
 </div>
 
-<div id="ed-dropzone"><div data-i18n="dropzone">D&eacute;poser le fichier HTML ici</div></div>
+<div id="ed-hist" hidden>
+    <div id="ed-hist-card" role="dialog" aria-modal="true">
+      <div id="ed-hist-head">
+        <strong data-i18n="hist-title">Historique</strong>
+        <button class="ed-btn" id="ed-btn-hist-close" data-i18n-title="hist-close-t" title="Fermer">&times;</button>
+      </div>
+      <div id="ed-hist-branches"></div>
+      <div id="ed-hist-versions"></div>
+    </div>
+  </div>
+  <div id="ed-dropzone"><div data-i18n="dropzone">D&eacute;poser le fichier HTML ici</div></div>
 <div id="ed-toasts"></div>
 <footer id="ed-status-bar"><span id="ed-status">Pr&ecirc;t.</span></footer>
 
+<script src="xml.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

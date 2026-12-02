@@ -1,0 +1,147 @@
+/* tests/test_xml.mjs — format .xml : analyse, sérialisation, historique. */
+import { readFileSync } from 'node:fs';
+import assert from 'node:assert/strict';
+import { JSDOM } from 'jsdom';
+
+const xmlSrc = readFileSync('xml.js', 'utf8');
+
+function charge() {
+  const dom = new JSDOM('<!DOCTYPE html><html><body></body></html>', { runScripts: 'outside-only' });
+  dom.window.eval(xmlSrc);
+  return dom.window;
+}
+
+/* 1. aller-retour complet : métadonnées, assets, corps, échappement CDATA */
+{
+  const w = charge(), X = w.CanvasXML;
+  const m = X.makeModel('Rapport activité', '<!DOCTYPE html><html><body><p>Salut</p></body></html>');
+  m.meta.page = { format: 'A4', width: 794, height: 1123 };
+  m.assets.push({ id: 'forme-01', label: 'Forme', type: 'svg', html: '<svg><![CDATA[ pas ]]> ici</svg>' });
+  const xml = X.serialize(m);
+  assert.ok(xml.startsWith('<?xml'), 'prologue xml');
+  const m2 = X.parse(xml, w);
+  assert.equal(m2.meta.name, 'Rapport activité', 'nom conservé');
+  assert.equal(m2.meta.page.format, 'A4', 'format de page conservé');
+  assert.equal(m2.assets.length, 1, 'asset conservée');
+  assert.equal(m2.assets[0].html, '<svg><![CDATA[ pas ]]> ici</svg>', 'CDATA interne ]]> préservé');
+  assert.ok(m2.body.includes('<p>Salut</p>'), 'corps conservé');
+}
+
+/* 2. commits : création, déduplication, enchaînement */
+{
+  const w = charge(), X = w.CanvasXML;
+  const m = X.makeModel('Doc', '<html><body>v0</body></html>');
+  const c1 = X.commit(m, '<html><body>v1</body></html>', 'Sauvegarde', 'user');
+  assert.ok(c1 && c1.id === 'c1', 'premier commit c1');
+  assert.equal(m.branches[0].head, 'c1', 'branche main pointée sur c1');
+  assert.equal(X.commit(m, '<html><body>v1</body></html>', 'encore', 'user'), null,
+    'corps inchangé : pas de nouveau commit');
+  const c2 = X.commit(m, '<html><body>v2</body></html>', 'Retouche', 'agent:test');
+  assert.equal(c2.id, 'c2', 'deuxième commit c2');
+  assert.equal(c2.parent, 'c1', 'c2 enfant de c1');
+  assert.equal(m.body, '<html><body>v2</body></html>', 'corps de travail suivi');
+  const lg = X.lineage(m, 'main');
+  assert.equal(lg.map(c => c.id).join(','), 'c2,c1', 'lignée main = c2, c1');
+}
+
+/* 3. branches et fork : bifurquer depuis un commit ancien */
+{
+  const w = charge(), X = w.CanvasXML;
+  const m = X.makeModel('Doc', '<html><body>v0</body></html>');
+  X.commit(m, '<html><body>v1</body></html>', 'un', 'user');
+  X.commit(m, '<html><body>v2</body></html>', 'deux', 'user');
+  const nb = X.addBranch(m, 'Maquette', 'c1');
+  assert.ok(nb && nb.name === 'maquette', 'branche maquette créée (nom normalisé)');
+  assert.equal(nb.head, 'c1', 'maquette partie de c1');
+  assert.equal(m.current, 'maquette', 'maquette devient courante');
+  assert.equal(m.body, '<html><body>v1</body></html>', 'corps = commit de départ du fork');
+  const c3 = X.commit(m, '<html><body>essai</body></html>', 'essai', 'user');
+  assert.equal(c3.parent, 'c1', 'le commit du fork repart de c1');
+  assert.equal(X.lineage(m, 'main').map(c => c.id).join(','), 'c2,c1', 'main intacte');
+  assert.equal(X.lineage(m, 'maquette').map(c => c.id).join(','), 'c3,c1', 'lignée maquette');
+  assert.equal(X.addBranch(m, 'main', null), null, 'nom déjà pris refusé');
+  assert.equal(X.addBranch(m, '???', null), null, 'nom invalide refusé');
+}
+
+/* 4. élagage : plafond respecté, têtes de branches épargnées */
+{
+  const w = charge(), X = w.CanvasXML;
+  const m = X.makeModel('Doc', '<html><body>v0</body></html>');
+  for (let i = 1; i <= 35; i++) { X.commit(m, '<html><body>v' + i + '</body></html>', 'n' + i, 'user'); }
+  assert.equal(m.commits.length, 30, 'plafond de 30 appliqué');
+  const head = m.branches[0].head;
+  assert.ok(head, 'la tête de main survit à l élagage');
+  assert.ok(X.lineage(m, 'main').length <= 30, 'lignée cohérente après élagage');
+  /* une branche ancienne garde sa tête même après élagage */
+  const m2 = X.makeModel('Doc', '<html><body>v0</body></html>');
+  X.commit(m2, '<html><body>v1</body></html>', 'un', 'user');
+  X.addBranch(m2, ' vieille branche ', null);
+  X.commit(m2, '<html><body>b1</body></html>', 'b', 'user');
+  for (let i = 0; i < 40; i++) { m2.current = 'main'; X.commit(m2, '<html><body>m' + i + '</body></html>', 'm', 'user'); }
+  const vb = m2.branches.find(b => b.name === 'vieille-branche');
+  assert.ok(vb && vb.head === 'c2', 'tête de la vieille branche intacte (c2)');
+  assert.ok(m2.commits.some(c => c.id === 'c2'), 'le commit c2 survit à l élagage (tête de branche)');
+  assert.ok(!m2.commits.some(c => c.id === 'c1'), 'le c1 ancêtre orphelin est élagué');
+}
+
+/* 5. analyse : documents externes, erreurs et replis */
+{
+  const w = charge(), X = w.CanvasXML;
+  const hand = [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<document version="1" tool="canvas-editor">',
+    '  <meta><name>Manuel</name></meta>',
+    '  <assets>',
+    '    <asset id="f1" label="Feuille"><![CDATA[<svg width="10"></svg>]]></asset>',
+    '  </assets>',
+    '  <history current="maquette">',
+    '    <branch name="main" head="c1"/>',
+    '    <branch name="maquette" head="c2"/>',
+    '    <commit id="c1" parent="" time="2026-12-02T10:00:00.000Z" by="agent:alice" note="Première version"><![CDATA[<html><body>A</body></html>]]></commit>',
+    '    <commit id="c2" parent="c1" time="2026-12-02T11:00:00.000Z" by="user" note="Essai"><![CDATA[<html><body>B</body></html>]]></commit>',
+    '  </history>',
+    '  <body><![CDATA[<html><body>B+</body></html>]]></body>',
+    '</document>'
+  ].join('\n');
+  const m = X.parse(hand, w);
+  assert.equal(m.current, 'maquette', 'branche courante lue');
+  assert.equal(m.commits.length, 2, 'deux commits lus');
+  assert.equal(m.assets[0].id, 'f1', 'asset lue');
+  assert.equal(m.assets[0].type, 'svg', 'type par défaut svg');
+  assert.ok(m.body.includes('B+'), 'corps de travail lu');
+  assert.equal(X.lineage(m, 'maquette').map(c => c.id).join(','), 'c2,c1', 'lignée maquette');
+  assert.equal(X.headBody({ current: 'maquette', branches: m.branches, commits: m.commits }), '<html><body>B</body></html>',
+    'headBody relit la tête');
+  /* corps absent : repli sur la tête */
+  const noBody = hand.replace('  <body><![CDATA[<html><body>B+</body></html>]]></body>', '');
+  const m2 = X.parse(noBody, w);
+  assert.equal(m2.body, '<html><body>B</body></html>', 'corps manquant : repli sur la tête');
+  /* erreurs */
+  assert.throws(() => X.parse('<a>pas le bon format</a>', w), 'format inattendu refusé');
+  assert.throws(() => X.parse('<?xml version="1.0"?><doc><<</doc>', w), 'xml cassé refusé');
+  assert.equal(X.looksLikeCanvasXml(hand), true, 'détection positive');
+  assert.equal(X.looksLikeCanvasXml('<!DOCTYPE html><html><body>x</body></html>'), false,
+    'un HTML n est pas un canvas xml');
+}
+
+/* 6. l'exemple du dépôt se relit : versions, branches, formes */
+{
+  const w = charge(), X = w.CanvasXML;
+  const sample = readFileSync('demo/sample.xml', 'utf8');
+  const m = X.parse(sample, w);
+  assert.equal(m.meta.name, 'exemple', 'nom de l exemple');
+  assert.equal(m.commits.length, 3, 'trois versions dans l exemple');
+  assert.equal(m.branches.length, 2, 'deux branches dans l exemple');
+  assert.ok(m.branches.some(b => b.name === 'main' && b.head === 'c2'), 'main sur c2');
+  assert.ok(m.branches.some(b => b.name === 'maquette' && b.head === 'c3'), 'maquette sur c3');
+  assert.equal(m.assets.length, 2, 'deux formes svg dans l exemple');
+  assert.ok(m.assets.every(a => a.html.includes('<svg')), 'les formes sont du svg');
+  assert.equal(m.current, 'main', 'branche courante main');
+  assert.ok(m.body.includes('retouché') || m.body.length > 100, 'corps de travail présent');
+  /* réexport identique en structure */
+  const re = X.serialize(m);
+  const m2 = X.parse(re, w);
+  assert.equal(m2.commits.length, m.commits.length, 'aller-retour : versions stables');
+}
+
+console.log('OK — 6 groupes de tests du format XML passés.');

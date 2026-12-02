@@ -1,0 +1,113 @@
+# Format de fichier « canvas document » (.xml)
+
+Référence du format utilisé par l'outil Canvas Editor pour ses fichiers
+de travail. Version du format : 1. Le format est **générique et neutre**.
+Ce document s'adresse aux humains comme aux agents ; le mode d'emploi
+agent (skill) se trouve dans SKILL.md à la racine du dépôt.
+
+## Vue d'ensemble
+
+Un fichier canvas est un document XML UTF-8 dont l'élément racine est
+« document » avec l'attribut version="1". Il décrit quatre zones :
+
+| Élément | Rôle | Contenu |
+|---|---|---|
+| meta | métadonnées | nom, format de page indicatif, date de mise à jour |
+| assets | formes réutilisables | fragments SVG (ou HTML) insérables depuis la bibliothèque |
+| history | versions et branches | versions (snapshot complet du corps), branches nommées |
+| body | corps de travail | document HTML complet rendu par l'outil |
+
+## meta
+
+- name : nom du document, affiché dans l'en-tête de l'outil et repris
+  comme nom de fichier à l'enregistrement. Section CDATA recommandée.
+- page : attributs format (étiquette libre, ex. A4), width, height en
+  pixels CSS (indicatifs : l'outil détecte le format réel depuis le
+  corps lui-même).
+- updated : horodatage ISO 8601, posé à chaque sérialisation.
+
+## assets
+
+Chaque enfant « asset » porte :
+
+- id : identifiant unique dans le document (lettres, chiffres, tirets) ;
+- label : libellé affiché dans la bibliothèque ;
+- type : svg (défaut) ou html ;
+- le fragment lui-même, en section CDATA.
+
+Les assets ne font pas partie du corps : l'utilisateur les insère (bouton
+Insérer), ce qui copie le fragment dans le document en cours d'édition.
+
+## history
+
+Attribut current : nom de la branche active à l'ouverture.
+
+Branches (« branch ») :
+
+- name : unique, minuscules, 1 à 40 caractères (a-z, 0-9, tiret, tiret
+  bas). Les espaces sont normalisées en tirets, les doublons refusés ;
+- head : identifiant de la version de tête, chaîne vide si aucune.
+
+Versions (« commit ») :
+
+- id : c + entier, unique, croissant ;
+- parent : id de la version parente, chaîne vide pour une racine ;
+- time : ISO 8601 ;
+- by : auteur — « user » ou « agent:nom » (recommandé pour un agent) ;
+- note : étiquette libre affichée dans l'Historique ;
+- le corps : snapshot complet du document HTML, en section CDATA.
+
+Un commit crée une version si et seulement si le corps diffère de la
+tête de la branche courante ; l'outil ignore les « enregistrements »
+sans changement.
+
+### Plafond d'élagage
+
+Au plus 30 versions sont conservées. Quand le plafond est dépassé,
+l'outil retire la plus ancienne version qui n'est la tête d'aucune
+branche, et les versions dont elle était le parent deviennent des
+racines de leur sous-historique (attribut parent vide). Les têtes de
+branches ne sont jamais retirées.
+
+## body
+
+Le corps de travail courant : un document HTML complet (doctype et
+racine html inclus), en section CDATA. C'est lui que l'outil rend et
+édite à l'ouverture. Il peut différer de la tête de la branche courante
+(retouches non enregistrées) ; l'enregistrement (.xml) engage alors une
+nouvelle version.
+
+Si l'élément body est absent, l'outil retombe sur le corps de la tête de
+la branche courante.
+
+## Échappement
+
+Tout contenu textuel volumineux (corps, fragments SVG) vit en sections
+CDATA. La séquence de fermeture ne peut pas apparaître telle quelle
+dans le contenu ; le sérialiseur de l'outil la coupe automatiquement
+(« ]]]]><![CDATA[> »). Un générateur externe doit appliquer la même
+règle.
+
+## Compatibilité et héritage
+
+- L'import HTML reste disponible (Legacy) : un fichier .html ouvert
+  devient un document à historique vierge, dont la première version sera
+  créée au premier enregistrement .xml.
+- L'export HTML reste la voie de livraison (fichier autonome, ou
+  impression/PDF via le navigateur).
+- Un outil tiers peut produire ce format en respectant la présente
+  référence ; l'outil refuse proprement un fichier illisible ou d'un
+  autre format (message d'erreur, aucun document ouvert).
+
+## Exemple minimal
+
+    <?xml version="1.0" encoding="UTF-8"?>
+    <document version="1" tool="canvas-editor">
+      <meta><name><![CDATA[Notice]]></name></meta>
+      <assets/>
+      <history current="main">
+        <branch name="main" head="c1"/>
+        <commit id="c1" parent="" time="2026-12-02T12:00:00.000Z" by="agent:redaction" note="Première version"><![CDATA[<!DOCTYPE html><html><body><p>Bonjour</p></body></html>]]></commit>
+      </history>
+      <body><![CDATA[<!DOCTYPE html><html><body><p>Bonjour</p></body></html>]]></body>
+    </document>
