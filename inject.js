@@ -189,24 +189,6 @@
     return out;
   }
   function pageBlocks() { return pageBlockEls().length; }
-  /* la page qui reçoit une forme déposée au point (x, y) :
-     la plus petite page sous le curseur, sinon la dernière page connue */
-  function pageHostAt(x, y) {
-    var blocks = pageBlockEls();
-    var el = null;
-    try {
-      el = (typeof document.elementFromPoint === 'function') ?
-        document.elementFromPoint(x, y) : null;
-    } catch (e) { el = null; }
-    while (el && el !== document.body && el !== document.documentElement) {
-      if (blocks.indexOf(el) !== -1) { return el; }
-      el = el.parentElement;
-    }
-    for (var j = blocks.length - 1; j >= 0; j--) {
-      if (blocks[j].isConnected) { return blocks[j]; }
-    }
-    return document.body;
-  }
 
   /* hauteur réelle du document : le cadre parent l'épouse, la barre de
      défilement interne disparaît (une seule zone de défilement, celle du site) */
@@ -432,31 +414,49 @@
      frères déjà gradués. Annulable comme toute action. */
   function advOrder(el, front) {
     if (!el || !el.isConnected) { return; }
+    var par = el.parentElement;
     function snap() {
-      return { position: el.style.position || '', z: el.style.zIndex || '' };
+      return { position: el.style.position || '', z: el.style.zIndex || '',
+        pz: (par && par.style) ? (par.style.zIndex || '') : '' };
     }
     var before = snap();
     var cs = '';
     try { cs = getComputedStyle(el).position; } catch (e) { cs = 'static'; }
     if (cs === 'static' || cs === '') { el.style.position = 'relative'; }
+    /* z-index lus sur le style CALCULÉ : les classes CSS du document
+       (couches de textes, filigranes) comptent autant que les styles inline */
     var mx = 0, mn = 0, seen = false;
-    if (el.parentElement) {
-      [].slice.call(el.parentElement.children).forEach(function (c) {
-        if (c === el || !c.style) { return; }
-        var zz = parseInt(c.style.zIndex, 10);
-        if (!isNaN(zz)) {
+    if (par) {
+      [].slice.call(par.children).forEach(function (c) {
+        if (c === el) { return; }
+        var zz = NaN;
+        try { zz = parseFloat(getComputedStyle(c).zIndex); } catch (e) { zz = NaN; }
+        if (!isNaN(zz) && zz < 100000) {
           if (!seen) { mx = zz; mn = zz; seen = true; }
           else { mx = Math.max(mx, zz); mn = Math.min(mn, zz); }
         }
       });
     }
-    el.style.zIndex = String(front ? mx + 1 : (seen ? mn - 1 : -1));
+    var nz = Math.round(front ? mx + 1 : (seen ? mn - 1 : -1));
+    el.style.zIndex = String(nz);
+    /* un z-index négatif ne reste visible que dans un contexte d'empilement :
+       si le parent positionné n'en crée pas, en poser un sans déplacer le flux */
+    if (nz < 0 && par && par.style) {
+      var pps = '';
+      try { pps = getComputedStyle(par).position; } catch (e) { pps = ''; }
+      var ppz = '';
+      try { ppz = getComputedStyle(par).zIndex; } catch (e) { ppz = 'auto'; }
+      if (pps && pps !== 'static' && (ppz === 'auto' || ppz === '')) {
+        par.style.zIndex = '0';
+      }
+    }
     var after = snap();
     function restore(s) {
       return function () {
         if (!el.isConnected) { return; }
         el.style.position = s.position;
         el.style.zIndex = s.z;
+        if (par && par.style) { par.style.zIndex = s.pz; }
         advDirty = true;
         notify('input');
       };
@@ -913,28 +913,54 @@
     return first;
   }
 
-  /* une forme (SVG) déposée devient un objet posé : position absolue
-     dans la page sous le curseur, centrée sur le point de dépôt, ordre de
-     calque réglable. Le reste rejoint le flux et est seulement translaté. */
-  function placeShape(el, x, y) {
-    var host = pageHostAt(x, y) || document.body;
-    var hp = '';
-    try { hp = getComputedStyle(host).position; } catch (e) { hp = ''; }
-    if (hp === 'static' || hp === '') {
-      host.style.position = 'relative';
-      /* contexte d'empilement : une forme envoyée derrière reste visible
-         au-dessus du fond de la page (z-index négatif) */
-      if (!host.style.zIndex) { host.style.zIndex = '0'; }
+  /* l'ancêtre positionné le plus proche du point de dépôt : c'est lui
+     qui sert d'origine aux coordonnées absolues d'une forme posée.
+     Aucun n'existe : la forme rejoint le corps du document, repère (0, 0).
+     Le document n'est JAMAIS modifié pour l'accueillir. */
+  function shapeAnchor(x, y) {
+    var el = null;
+    try {
+      el = (typeof document.elementFromPoint === 'function') ?
+        document.elementFromPoint(x, y) : null;
+    } catch (e) { el = null; }
+    var p = el;
+    while (p && p !== document.body && p !== document.documentElement) {
+      var ps = '';
+      try { ps = getComputedStyle(p).position; } catch (e) { ps = ''; }
+      if (ps && ps !== 'static') { return p; }
+      p = p.parentElement;
     }
+    return null;
+  }
+  /* une forme (SVG) déposée devient un objet posé : position absolue
+     dans son conteneur positionné le plus proche (sinon le corps),
+     centrée sur le point de dépôt, AU-DESSUS du contenu existant.
+     Le reste rejoint le flux et est seulement translaté. */
+  function placeShape(el, x, y) {
+    var anchor = shapeAnchor(x, y);
+    var host = anchor || document.body;
     el.style.position = 'absolute';
     el.style.left = '0px';
     el.style.top = '0px';
     el.style.margin = '0';
     host.appendChild(el);
     var r = el.getBoundingClientRect();
-    var hr = host.getBoundingClientRect();
-    el.style.left = Math.round((x || 0) - hr.left - r.width / 2) + 'px';
-    el.style.top = Math.round((y || 0) - hr.top - r.height / 2) + 'px';
+    var ref = anchor ? host.getBoundingClientRect() : { left: 0, top: 0 };
+    el.style.left = Math.round((x || 0) - ref.left - r.width / 2) + 'px';
+    el.style.top = Math.round((y || 0) - ref.top - r.height / 2) + 'px';
+    /* calque le plus haut du conteneur : la forme est visible dès le dépôt
+     (z-index lus sur le style calculé, classes CSS comprises) */
+    var mz = 0;
+    try {
+      [].slice.call(host.children).forEach(function (c) {
+        if (c === el || !c.style) { return; }
+        var zz = parseFloat(getComputedStyle(c).zIndex);
+        /* valeurs plausibles uniquement : les moteurs renvoient parfois
+           un sentinelle (auto, max entier) pour un z-index non posé */
+        if (!isNaN(zz) && zz > mz && zz < 100000) { mz = zz; }
+      });
+    } catch (e) { /* repli */ }
+    el.style.zIndex = String(Math.round(mz) + 1);
     var placed = [{ el: el, parent: el.parentNode, next: el.nextSibling, g: null }];
     pushUndo({ undo: makeRemove(placed), redo: makeReinsert(placed) });
     advSelect(el);
@@ -1539,6 +1565,7 @@
     }
     else if (m.kind === 'insert-element') { insertElementHtml(m.html); }
     else if (m.kind === 'order') { advOrder(primarySel(), !!m.front); }
+    else if (m.kind === 'drop-at') { insertAtHtml(String(m.html || ''), m.x, m.y); }
     else if (m.kind === 'tree-request') { treeChanged(); }
     else if (m.kind === 'expand-all') { expandAllTree(); }
     else if (m.kind === 'fold-all') { foldAllTree(); }

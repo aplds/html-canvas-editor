@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.21';
+  var VERSION = '1.22';
 
   /* résolu relativement au script (pas à la page) : fiable quel que soit le dossier */
   var INJECT_URL = new URL('inject.js',
@@ -1623,7 +1623,21 @@
     document.addEventListener('drop', function (e) {
       e.preventDefault();
       dragHide();
-      if (!hasFiles(e)) { return; }
+      if (!hasFiles(e)) {
+        /* dépôt d'un élément de la bibliothèque hors du cadre du document
+           (zone grise de la scène) : converti en coordonnées du document
+           et inséré au point visé, comme si le cadre l'avait reçu */
+        var dh = '';
+        try { dh = String(e.dataTransfer.getData('text/html') || ''); } catch (err) { dh = ''; }
+        if (dh && el.viewer && !el.viewer.hidden &&
+            e.target && e.target.closest && e.target.closest('#ed-viewer')) {
+          var fr = el.frame.getBoundingClientRect();
+          var dz = state.zoom || 1;
+          postToDoc({ kind: 'drop-at', html: dh,
+            x: (e.clientX - fr.left) / dz, y: (e.clientY - fr.top) / dz });
+        }
+        return;
+      }
       var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
       if (f) { depositFile(f); }
     });

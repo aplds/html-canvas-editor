@@ -93,12 +93,15 @@ Visible uniquement en mode avancé.
   scène) et se redimensionnent par leur poignée ; l'état est mémorisé
   entre les sessions.
 - **Formes et calques** : une forme SVG déposée devient un objet posé :
-  ancrée à la page sous le curseur (position absolue), centrée sur le
-  point de dépôt, sélectionnable d'un clic comme un tout (déplacer,
-  redimensionner, guides d'alignement). Les boutons **Devant /
-  Derrière** (ou le clic droit) règlent l'ordre des calques sans
-  toucher au flux ; tout est exporté en HTML/CSS standard et s'imprime
-  à l'identique.
+  position absolue dans le conteneur positionné sous le curseur (sinon le
+  corps du document), centrée sur le point de dépôt, posée **au-dessus**
+  du contenu existant, sélectionnable d'un clic comme un tout (déplacer,
+  redimensionner, guides d'alignement). Le document n'est jamais modifié
+  pour l'accueillir. Un dépôt sur la zone grise de la scène est aussi
+  converti et inséré. Les boutons **Devant / Derrière** (ou le clic droit)
+  règlent l'ordre des calques en lisant le style calculé (classes CSS
+  comprises), sans toucher au flux ; tout est exporté en HTML/CSS
+  standard et s'imprime à l'identique.
 - **Structure** : arbre du document ouvert. Les éléments portent des
   **noms amicaux** (Titre principal, Paragraphe, Image…), numérotés en
   cas de doublons, suivis d'un aperçu discret (extrait de texte ou
