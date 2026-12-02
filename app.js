@@ -1315,19 +1315,24 @@
          Après un clic dans la barre d'outils ou le panneau Structure, le
          focus reste dans la page : on transmet au document affiché. */
       if (e.defaultPrevented) { return; }
+      if (!el.hist.hidden) { return; }   /* modale Historique ouverte : priorité */
       var t = e.target;
       if (t && t.closest && (t.closest('input, textarea, select, a, [contenteditable], [tabindex]') ||
         t.isContentEditable)) { return; }
       if (!state.advanced || !state.renderedHtml) { return; }
+      var ld = frameLD();
+      if (!ld || !ld.advanced) { return; }
       var k = e.key;
       var onButton = !!(t && t.closest && t.closest('button'));
-      var fwd = k === 'Delete' || k === 'Backspace' || k === 'Escape' ||
-        k.indexOf('Arrow') === 0 ||
-        ((e.ctrlKey || e.metaKey) && !e.altKey && /^[zyd]$/i.test(k));
-      if (onButton && k === 'Tab') { fwd = false; }  /* navigation clavier préservée */
-      if (!fwd) { return; }
-      var ld = frameLD();
-      if (!ld || !ld.advanced || !ld.advanced.hasSelection()) { return; }
+      /* Ctrl+Z / Ctrl+Y portent toujours (annuler même sans sélection) ;
+         les touches d'édition exigent une sélection existante. */
+      var isUndo = (e.ctrlKey || e.metaKey) && !e.altKey && /^[zy]$/i.test(k);
+      var needsSel = k === 'Delete' || k === 'Backspace' || k === 'Escape' ||
+        k === 'Tab' || k.indexOf('Arrow') === 0 ||
+        ((e.ctrlKey || e.metaKey) && !e.altKey && k.toLowerCase() === 'd');
+      if (onButton && k === 'Tab') { needsSel = false; }  /* navigation clavier préservée */
+      if (!isUndo && !needsSel) { return; }
+      if (needsSel && !ld.advanced.hasSelection()) { return; }
       e.preventDefault();
       try {
         var w = el.frame.contentWindow, d = el.frame.contentDocument;
