@@ -68,11 +68,16 @@ assert.ok(!dom2.window.document.querySelector('.retenir h2').hasAttribute('data-
   const wd = domD.window;
   const got = [];
   wd.addEventListener('message', function (m) { got.push(m.data); });
-  wd.document.dispatchEvent(new wd.Event('dragenter', { bubbles: true, cancelable: true }));
+  const evF = new wd.Event('dragenter', { bubbles: true, cancelable: true });
+  evF.dataTransfer = { types: ['Files', 'text/html'] };
+  wd.document.dispatchEvent(evF);
+  const evE = new wd.Event('dragenter', { bubbles: true, cancelable: true });
+  evE.dataTransfer = { types: ['text/html'] };
+  wd.document.dispatchEvent(evE);
   wd.document.dispatchEvent(new wd.Event('drop', { bubbles: true, cancelable: true }));
   await new Promise(function (r) { setTimeout(r, 20); });
-  assert.ok(got.some(function (d) { return d && d.source === 'ed-inject' && d.kind === 'drag-in'; }),
-    'dragenter doit être relayé au parent');
+  const nbIn = got.filter(function (d) { return d && d.source === 'ed-inject' && d.kind === 'drag-in'; }).length;
+  assert.equal(nbIn, 1, 'seul le glisser de fichier est relayé au parent');
   assert.ok(got.some(function (d) { return d && d.source === 'ed-inject' && d.kind === 'drag-out'; }),
     'drop doit être relayé au parent');
 }

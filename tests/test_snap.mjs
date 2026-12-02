@@ -74,4 +74,22 @@ function charge(html) {
   assert.ok(doc2.querySelector('[data-ed-guides]'), 'document continu : lignes de coupe');
 }
 
-console.log('OK — 4 groupes de tests alignement/repères passés.');
+/* 5. relais drag-in vers le parent : seulement pour les fichiers ; un
+   glisser d'élément de bibliothèque ne doit pas allumer la zone du parent
+   (elle recouvre le cadre et intercepterait le dépôt) */
+{
+  const dom = charge(sample), w = dom.window, doc = w.document;
+  const sent = [];
+  w.postMessage = function (m) { sent.push(m && m.kind); };
+  const mk = function (types) {
+    const ev = new w.Event('dragenter', { bubbles: true, cancelable: true });
+    ev.dataTransfer = { types: types };
+    doc.dispatchEvent(ev);
+  };
+  mk(['text/html']);
+  assert.equal(sent.indexOf('drag-in'), -1, 'glisser d\u00e9l\u00e9ment : pas de relais drag-in');
+  mk(['Files', 'text/html']);
+  assert.ok(sent.indexOf('drag-in') !== -1, 'glisser de fichier : relais drag-in conserv\u00e9');
+}
+
+console.log('OK — 5 groupes de tests alignement/repères passés.');

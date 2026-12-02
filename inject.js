@@ -1758,7 +1758,12 @@
   }
   document.addEventListener('dragenter', function (e) {
     e.preventDefault();
-    notify('drag-in');           /* le parent affiche sa zone de dépôt */
+    /* la zone de dépôt du parent ne s'allume que pour les fichiers : sinon
+       elle recouvrirait le cadre pendant le glisser d'un élément de la
+       bibliothèque et intercepterait le dépôt (rien ne s'insérait) */
+    var t = e.dataTransfer && e.dataTransfer.types;
+    var files = !!(t && Array.prototype.indexOf.call(t, 'Files') !== -1);
+    if (files) { notify('drag-in'); }
   }, true);
   document.addEventListener('dragover', function (e) { e.preventDefault(); }, true);
   document.addEventListener('dragleave', function (e) {
