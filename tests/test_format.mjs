@@ -64,4 +64,28 @@ const px = (v) => Math.round(v);
   assert.equal(dom.window.LD.pageFormat(), null, 'pas de @page ni conteneur : null');
 }
 
-console.log('OK — 5 groupes de tests de format passés.');
+/* 6. pages empilées : paged() et neutralisation du fond (session, pas d export) */
+{
+  const paged = charge('<!DOCTYPE html><html><head><style>@page { size: A4; margin: 0 }</style></head><body>' +
+    '<div class="page" style="width:794px;height:1123px;background:#fff">page 1</div>' +
+    '<div class="page" style="width:794px;height:1123px;background:#fff">page 2</div>' +
+    '</body></html>');
+  const LP = paged.window.LD;
+  assert.equal(LP.paged(), true, 'deux pages empilées : paged()');
+  assert.equal(px(LP.pageFormat().h), 1123, 'format pris sur la première page');
+  assert.ok(paged.window.document.querySelector('style[data-ed-injected]') !== null,
+    'CSS de session posé (fond transparent)');
+  const ser = LP.serialize();
+  assert.ok(ser.indexOf('background: transparent') === -1,
+    'le CSS de session n est pas exporté');
+  assert.ok(ser.indexOf('data-ed-injected') === -1, 'sortie propre');
+  assert.ok(ser.indexOf('page 2') !== -1, 'contenu conservé');
+
+  const simple = charge('<!DOCTYPE html><html><body>' +
+    '<div class="page" style="width:794px;height:1123px">page unique</div></body></html>');
+  assert.equal(simple.window.LD.paged(), false, 'une seule page : pas de mode empilé');
+  assert.ok(simple.window.document.querySelector('style[data-ed-injected]') === null,
+    'pas de CSS de session pour un document simple');
+}
+
+console.log('OK — 6 groupes de tests de format passés.');

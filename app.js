@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.10';
+  var VERSION = '1.11';
 
   /* résolu relativement au script (pas à la page) : fiable quel que soit le dossier */
   var INJECT_URL = new URL('inject.js',
@@ -227,6 +227,7 @@
     autoFit: true,
     advanced: false,              /* mode avancé optionnel */
     formatKnown: false,           /* un format de page a été détecté dans le fichier */
+    frameH: 0,                   /* hauteur imposée au cadre (document entier) */
     lang: 'fr',
     dark: false,
     elements: [],                 /* bibliothèque : [{ id, label, html }] */
@@ -271,6 +272,9 @@
   function renderDoc(html) {
     state.renderedHtml = html;
     var frame = el.frame;
+    state.frameH = 0;
+    frame.style.height = '';
+    frame.style.background = '';
     frame.onload = function () {
       try {
         var doc = frame.contentDocument;
@@ -354,6 +358,9 @@
       state.formatKnown = true;
       el.frame.style.width = state.pageW + 'px';
       el.frame.style.minHeight = state.pageH + 'px';
+      /* pages empilées : cadre transparent, le fond du site apparaît
+         entre les pages au lieu du fond du document */
+      el.frame.style.background = (ld.paged && ld.paged()) ? 'transparent' : '';
       log('format : ' + state.pageW + '×' + state.pageH +
         (state.pageW > state.pageH ? ' (paysage)' : ' (portrait)'));
     } else {
@@ -361,8 +368,20 @@
       state.formatKnown = false;
       el.frame.style.width = '';
       el.frame.style.minHeight = '';
+      el.frame.style.background = '';
     }
     fitZoom();
+  }
+
+  /* le cadre épouse la hauteur réelle du document : plus de barre de
+     défilement interne, une seule zone de défilement (celle du site) */
+  function applyDocHeight(h) {
+    if (!state.renderedHtml || !(h > 0)) { return; }
+    var target = Math.max(state.pageH, Math.ceil(h));
+    if (Math.abs(target - state.frameH) < 2) { return; }   /* ignore les micro-variations */
+    state.frameH = target;
+    el.frame.style.height = target + 'px';
+    setZoom(state.zoom, false);    /* redimensionne le conteneur de zoom */
   }
 
   /* ---------- ouverture ---------- */
@@ -425,6 +444,9 @@
     el.frame.removeAttribute('srcdoc');
     el.frame.style.width = '';
     el.frame.style.minHeight = '';
+    el.frame.style.height = '';
+    el.frame.style.background = '';
+    state.frameH = 0;
     el.saveDot.hidden = true;
     el.viewer.hidden = true;
     el.empty.hidden = false;
@@ -868,6 +890,7 @@
       else if (m.kind === 'ctrl-s') { exportHtml(false); }
       else if (m.kind === 'ctrl-p') { exportPdf(); }
       else if (m.kind === 'tree-changed') { renderTree(d.nodes); }
+      else if (m.kind === 'doc-height') { applyDocHeight(d.h); }
       else if (m.kind === 'adv-sel') {
         el.btnStore.disabled = !d.n;
         el.btnGroup.hidden = !d.groupable;

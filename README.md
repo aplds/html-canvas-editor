@@ -96,6 +96,11 @@ Visible uniquement en mode avancé.
 
 - **Aucun serveur** : la page n'envoie rien, tout se passe dans le
   navigateur ; le fichier ouvert ne quitte jamais la machine.
+- **Document entier** : le cadre s'étire à la hauteur réelle du
+  contenu, il n'y a qu'une seule zone de défilement (celle de la
+  fenêtre) ; dans les documents à pages empilées, le fond du site
+  apparaît entre les pages au lieu du fond du document (neutralisation
+  de session uniquement, jamais exportée).
 - **Format adaptatif** : le cadre suit le format du document (détection
   `@page { size }`, formats nommés A3/A4/A5/letter/legal, mm/cm/in/pt,
   orientation portrait/paysage, conteneur page/slide/canvas/sheet).

@@ -158,7 +158,9 @@
       var st;
       try { st = getComputedStyle(cands[i]); } catch (e) { continue; }
       var w = parseFloat(st.width), h = parseFloat(st.height);
-      if (w > 200 && h > 200 && String(cands[i].className || '').indexOf('ed-') === -1) {
+      /* le filtre porte sur l'attribut (éléments de l'éditeur), pas sur la
+         classe : le contenu réel porte ed-zone une fois marqué éditable */
+      if (w > 200 && h > 200 && !cands[i].hasAttribute('data-ed-injected')) {
         return { w: w, h: h };
       }
     }
@@ -167,6 +169,35 @@
     if (bw > 200 && bh > 200) { return { w: bw, h: bh }; }
     return null;
   }
+
+  /* documents à pages empilées : compte les blocs "page-like" de taille
+     fixe ; à partir de deux, le fond du document est neutralisé (CSS de
+     session, jamais exporté) pour laisser voir le fond du site entre
+     les pages, comme sur les côtés */
+  function pageBlocks() {
+    var cands = document.querySelectorAll(
+      '[class*="page" i],[class*="slide" i],[class*="canvas" i],[class*="sheet" i],' +
+      '[id*="page" i],[id*="slide" i],[id*="canvas" i]');
+    var n = 0;
+    for (var i = 0; i < cands.length; i++) {
+      var c = cands[i];
+      if (c.hasAttribute && c.hasAttribute('data-ed-injected')) { continue; }
+      var st;
+      try { st = getComputedStyle(c); } catch (e) { continue; }
+      var w = parseFloat(st.width), h = parseFloat(st.height);
+      if (w > 200 && h > 200) { n++; }
+    }
+    return n;
+  }
+
+  /* hauteur réelle du document : le cadre parent l'épouse, la barre de
+     défilement interne disparaît (une seule zone de défilement, celle du site) */
+  function docHeight() {
+    return Math.max(
+      document.documentElement.scrollHeight || 0,
+      document.body ? document.body.scrollHeight : 0);
+  }
+  function notifyHeight() { notify('doc-height', { h: docHeight() }); }
 
   /* ---------- communication parent ---------- */
 
@@ -1028,6 +1059,7 @@
   window.LD = { mark: mark, remark: mark, serialize: serialize, drift: drift,
     isDirty: isDirty, edited: edited,
     pageFormat: pageFormat, parsePageSize: parsePageSize,
+    paged: function () { return pageBlocks() >= 2; },
     zoneCount: function () { return zones.length; },
     advanced: {
       setEnabled: setAdvanced,
@@ -1069,5 +1101,20 @@
       remark: mark
     } };
 
+  /* documents à pages empilées : fond du document transparent, en session */
+  if (pageBlocks() >= 2) {
+    var trStyle = document.createElement('style');
+    trStyle.setAttribute('data-ed-injected', '1');
+    trStyle.textContent = 'html, body { background: transparent !important; }';
+    (document.head || document.documentElement).appendChild(trStyle);
+  }
+
   mark();
+  /* hauteur du contenu : suivie en continu (images, éditions, etc.) */
+  notifyHeight();
+  if (typeof ResizeObserver !== 'undefined') {
+    var ro = new ResizeObserver(function () { notifyHeight(); });
+    ro.observe(document.documentElement);
+    if (document.body) { ro.observe(document.body); }
+  }
 })();
