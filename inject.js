@@ -880,7 +880,10 @@
 
   /* ---------- menu contextuel (clic droit) ---------- */
 
-  var ctxLabels = { reset: 'Réinitialiser l\u2019élément', lock: 'Verrouiller', unlock: 'Déverrouiller', del: 'Supprimer' };
+  var ctxLabels = { reset: 'Réinitialiser l\u2019élément', lock: 'Verrouiller', unlock: 'Déverrouiller', del: 'Supprimer',
+    linkEdit: 'Modifier l\u2019adresse du lien', linkOpen: 'Ouvrir le lien dans un onglet',
+    linkUnwrap: 'Retirer le lien (conserver le texte)',
+    linkPrompt: 'Adresse du lien (laisser vide pour la retirer)' };
   var ctxMenu = null;
   function closeCtx() {
     if (ctxMenu && ctxMenu.isConnected) { ctxMenu.remove(); }
@@ -915,6 +918,110 @@
     m.style.top = (y + py) + 'px';
     ctxMenu = m;
   }
+
+  /* ---------- hyperliens : jamais de navigation, édition sur place ---------- */
+
+  /* modifier l\u2019adresse d\u2019un lien (annulable) ; url null = retirer l\u2019adresse */
+  function setLinkHref(a, url) {
+    var old = a.getAttribute('href');
+    if (old === url) { return; }
+    function set(v) {
+      return function () {
+        if (!a || !a.isConnected) { return; }
+        if (v === null || v === '') { a.removeAttribute('href'); }
+        else { a.setAttribute('href', v); }
+        advDirty = true;
+        notify('input');
+      };
+    }
+    pushUndo({ undo: set(old), redo: set(url) });
+    set(url)();
+  }
+
+  /* retirer le lien en conservant son contenu visible (annulable) */
+  function unwrapLink(a) {
+    if (!a || !a.parentNode) { return; }
+    var captured = captureRemoval([a])[0];
+    if (!captured) { return; }
+    var kids = [];
+    while (a.firstChild) { kids.push(a.firstChild); a.parentNode.insertBefore(a.firstChild, a); }
+    advRemove(a);
+    pushUndo({
+      undo: function () {
+        if (!captured.parent.isConnected || !captured.el) { return; }
+        captured.parent.insertBefore(captured.el, captured.next);
+        kids.forEach(function (k) {
+          if (k.isConnected && k.parentNode) { captured.el.appendChild(k); }
+        });
+        advDirty = true;
+        updateBoxes();
+      },
+      redo: function () {
+        if (!captured.el || !captured.el.parentNode) { return; }
+        var lka = captured.el;
+        kids.forEach(function (k) {
+          if (k.isConnected && k.parentNode) { lka.parentNode.insertBefore(k, lka); }
+        });
+        advRemove(lka);
+        updateBoxes();
+      }
+    });
+    afterStructural();
+  }
+
+  function editLinkHref(a) {
+    var cur = a.getAttribute('href') || '';
+    var v = null;
+    try { v = window.prompt(ctxLabels.linkPrompt, cur); } catch (err) { v = null; }
+    if (v === null) { return; }
+    v = v.trim();
+    setLinkHref(a, v === '' ? null : v);
+  }
+
+  /* menu contextuel du lien (double-clic, tous modes) */
+  function showLinkMenu(a, x, y) {
+    advEnsureStyle();
+    closeCtx();
+    var m = document.createElement('div');
+    m.setAttribute('data-ed-injected', '1');
+    m.className = 'ed-ctx';
+    var items = [
+      { label: ctxLabels.linkEdit, fn: function () { editLinkHref(a); } },
+      { label: ctxLabels.linkOpen, fn: function () {
+          var href = a.getAttribute('href') || '';
+          if (href) { try { window.open(href, '_blank', 'noopener'); } catch (err) { /* silencieux */ } }
+        } },
+      { label: ctxLabels.linkUnwrap, fn: function () { unwrapLink(a); }, danger: true }
+    ];
+    items.forEach(function (it) {
+      var b = document.createElement('div');
+      b.setAttribute('data-ed-injected', '1');
+      b.className = 'ed-ctx-item' + (it.danger ? ' ed-ctx-danger' : '');
+      b.textContent = it.label;
+      b.addEventListener('mousedown', function (ev) { ev.preventDefault(); ev.stopPropagation(); });
+      b.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        closeCtx();
+        it.fn();
+      });
+      m.appendChild(b);
+    });
+    document.body.appendChild(m);
+    var px = window.scrollX || 0, py = window.scrollY || 0;
+    m.style.left = (x + px) + 'px';
+    m.style.top = (y + py) + 'px';
+    ctxMenu = m;
+  }
+
+  /* un clic sur un lien ne navigue jamais : il laisse le curseur d\u2019édition
+     là où le mousedown l'a posé, le texte visible reste éditable. */
+  document.addEventListener('click', function (e) {
+    var t = e.target;
+    if (!t || !t.closest) { return; }
+    if (t.closest('[data-ed-injected]')) { return; }
+    var a = t.closest('a');
+    if (a) { e.preventDefault(); }
+  }, true);
 
   document.addEventListener('contextmenu', function (e) {
     if (!advOn) { return; }              /* menu navigateur en mode texte seul */
@@ -1095,6 +1202,13 @@
   });
 
   document.addEventListener('dblclick', function (e) {
+    /* double-clic sur un lien : menu du lien (tous modes), avant l'édition */
+    var la = e.target && e.target.closest && e.target.closest('a');
+    if (la && !(e.target.closest && e.target.closest('[data-ed-injected]'))) {
+      e.preventDefault();
+      showLinkMenu(la, e.clientX, e.clientY);
+      return;
+    }
     if (!advOn) { return; }
     var t = e.target;
     if (t && t.closest && t.closest('[data-ed-injected]')) { return; }
@@ -1147,7 +1261,8 @@
     }
     else if (m.kind === 'set-i18n') {
       if (m.labels) {
-        ['reset', 'lock', 'unlock', 'del'].forEach(function (k) {
+        ['reset', 'lock', 'unlock', 'del',
+         'linkEdit', 'linkOpen', 'linkUnwrap', 'linkPrompt'].forEach(function (k) {
           if (m.labels[k]) { ctxLabels[k] = m.labels[k]; }
         });
       }
@@ -1175,6 +1290,12 @@
   /* ---------- événements ---------- */
 
   function onKeydown(e) {
+    /* Échap ferme d'abord le menu contextuel (tous modes) */
+    if (ctxMenu && e.key === 'Escape') {
+      e.preventDefault();
+      closeCtx();
+      return;
+    }
     if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S')) {
       e.preventDefault();
       notify('ctrl-s');       /* l'éditeur exporte le fichier */
@@ -1416,6 +1537,11 @@
       selected: function () { return advOn ? primarySel() : null; },
       count: function () { return advOn ? advSelArr.length : 0; },
       hasSelection: function () { return advOn && advSelArr.length > 0; },
+      links: {
+        setHref: function (a, url) { setLinkHref(a, url); },
+        unwrap: function (a) { unwrapLink(a); },
+        menu: function (a, x, y) { showLinkMenu(a, x, y); }
+      },
       moveBy: advMoveBy,
       moveAll: advMoveAll,
       resize: advResize,

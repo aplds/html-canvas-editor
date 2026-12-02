@@ -30,9 +30,14 @@ Ouvrir <https://aplds.github.io/html-canvas-editor/>, puis :
    fichier), et le navigateur **embarque les polices réellement utilisées**,
    y compris celles installées sur l'ordinateur : le PDF s'affiche à
    l'identique partout.
-6. **Annuler** : revenir au contenu du dernier export.
+6. **Annuler** : revenir au contenu du dernier export (menu **Plus**).
 7. **Réinitialiser** : vider le document chargé et revenir à l'écran
-   d'accueil (confirmation si des retouches ne sont pas exportées).
+   d'accueil (menu **Plus**, confirmation si des retouches ne sont pas
+   exportées).
+
+La barre reste courte : les exports sont dans le menu **Exporter**, les
+actions rares dans **Plus**, et les aides visuelles (règles graduées,
+grille de cadrillage, repères de pages) dans **Affichage**.
 
 ## Mode avancé (optionnel)
 
@@ -113,8 +118,15 @@ Visible uniquement en mode avancé.
   de session uniquement, jamais exportée).
 - **Repères A4** : pour les documents au fil continu (sans blocs de
   pages), des lignes de coupe indiquent en aperçu où l'impression
-  coupera les pages ; désactivables dans la barre d'outils, jamais
+  coupera les pages ; désactivables (menu **Affichage**), jamais
   exportées, sans objet pour les documents déjà empilés.
+- **Règles graduées et grille** : règles en pixels le long du document,
+  grille de cadrillage facultative, alignées sur le contenu à n'importe
+  quel zoom (menu **Affichage**) ; aperçu uniquement, jamais exportées.
+- **Hyperliens** : un clic ne navigue jamais dans l'aperçu, il laisse
+  le curseur éditer le texte visible du lien ; un double-clic ouvre un
+  menu (modifier l'adresse, ouvrir dans un onglet, retirer le lien en
+  conservant le texte), annulable comme toute action.
 - **Rendu fidèle** : éditer ne change pas la mise en page. Les zones
   utilisent l'édition riche du navigateur (jamais "plaintext-only" :
   Chrome y force `white-space: pre-wrap`, ce qui rend visibles les
