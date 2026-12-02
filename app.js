@@ -1633,8 +1633,11 @@
             e.target && e.target.closest && e.target.closest('#ed-viewer')) {
           var fr = el.frame.getBoundingClientRect();
           var dz = state.zoom || 1;
-          postToDoc({ kind: 'drop-at', html: dh,
-            x: (e.clientX - fr.left) / dz, y: (e.clientY - fr.top) / dz });
+          /* borné au document : un dépôt dans la marge grise atterrit
+             au bord le plus proche, jamais hors page (invisible) */
+          var bx = Math.max(0, Math.min(el.frame.offsetWidth, (e.clientX - fr.left) / dz));
+          var by = Math.max(0, Math.min(el.frame.offsetHeight, (e.clientY - fr.top) / dz));
+          postToDoc({ kind: 'drop-at', html: dh, x: bx, y: by });
         }
         return;
       }
