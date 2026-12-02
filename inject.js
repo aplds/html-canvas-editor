@@ -209,15 +209,49 @@
     if (guidesEl && guidesEl.parentNode) { guidesEl.parentNode.removeChild(guidesEl); }
     guidesEl = null;
     var f = pageFormat(true) || { w: 794, h: 1123 };
-    if (!on || pageBlocks() >= 2 || !(f.h > 200)) { return; }
+    if (!on || !(f.h > 200 && f.w > 200)) { return; }
     var el = document.createElement('div');
     el.setAttribute('data-ed-injected', '1');
     el.setAttribute('data-ed-guides', '1');
-    el.style.cssText =
-      'position:absolute;top:0;left:0;right:0;pointer-events:none;z-index:2147483646;' +
-      'height:' + Math.round(docHeight()) + 'px;' +
-      'background:repeating-linear-gradient(to bottom,transparent 0,transparent ' +
-      (f.h - 2) + 'px,rgba(22,22,22,.38) ' + (f.h - 2) + 'px,rgba(22,22,22,.38) ' + f.h + 'px)';
+    if (pageBlocks() >= 2) {
+      /* pages empilées : traits de coupe aux coins de chaque page */
+      el.style.cssText = 'position:absolute;top:0;left:0;pointer-events:none;z-index:2147483646;';
+      var cands = document.querySelectorAll(
+        '[class*="page" i],[class*="slide" i],[class*="canvas" i],[class*="sheet" i],' +
+        '[id*="page" i],[id*="slide" i],[id*="canvas" i]');
+      var px = window.scrollX || 0, py = window.scrollY || 0, LN = 14, TH = 1;
+      for (var gi = 0; gi < cands.length; gi++) {
+        var gc = cands[gi];
+        if (gc.hasAttribute('data-ed-injected')) { continue; }
+        var gs;
+        try { gs = getComputedStyle(gc); } catch (gerr) { continue; }
+        if (!(parseFloat(gs.width) > 200 && parseFloat(gs.height) > 200)) { continue; }
+        var gr = gc.getBoundingClientRect();
+        var corners = [
+          [gr.left, gr.top, 1, 1], [gr.right, gr.top, 0, 1],
+          [gr.left, gr.bottom, 1, 0], [gr.right, gr.bottom, 0, 0]
+        ];
+        corners.forEach(function (cn) {
+          [[cn[2] ? 0 : -LN, cn[3] ? 0 : -TH, LN, TH],
+           [cn[2] ? 0 : -TH, cn[3] ? 0 : -LN, TH, LN]].forEach(function (dim) {
+            var mk = document.createElement('div');
+            mk.setAttribute('data-ed-injected', '1');
+            mk.style.cssText = 'position:absolute;left:' + (cn[0] + px + dim[0]) + 'px;top:' +
+              (cn[1] + py + dim[1]) + 'px;width:' + dim[2] + 'px;height:' + dim[3] +
+              'px;background:rgba(22,22,22,.45);';
+            el.appendChild(mk);
+          });
+        });
+      }
+      if (!el.firstChild) { el.style.display = 'none'; }
+    } else {
+      /* document continu : lignes de coupe tous les feuillets */
+      el.style.cssText =
+        'position:absolute;top:0;left:0;right:0;pointer-events:none;z-index:2147483646;' +
+        'height:' + Math.round(docHeight()) + 'px;' +
+        'background:repeating-linear-gradient(to bottom,transparent 0,transparent ' +
+        (f.h - 2) + 'px,rgba(22,22,22,.38) ' + (f.h - 2) + 'px,rgba(22,22,22,.38) ' + f.h + 'px)';
+    }
     (document.documentElement || document.body).appendChild(el);
     guidesEl = el;
   }
@@ -820,6 +854,23 @@
     return first;
   }
 
+  /* dépôt d'un élément de la bibliothèque : insertion au point visé,
+     repositionné par translation (annulable par l'insertion elle-même) */
+  function insertAtHtml(html, x, y) {
+    if (!advOn) { return null; }
+    var first = insertElementHtml(html);
+    if (!first) { return null; }
+    var r = first.getBoundingClientRect();
+    var st = advStateOf(first);
+    st.tx += (x || 0) - r.left;
+    st.ty += (y || 0) - r.top;
+    advApply(first);
+    advDirty = true;
+    updateBoxes();
+    notify('input');
+    return first;
+  }
+
   /* double-clic : édition ponctuelle d'une zone, ou entrée dans un groupe */
   function advEditZone(z) {
     var mode = 'true';   /* cf. zoneMode : jamais plaintext-only (pre-wrap forcé) */
@@ -1023,6 +1074,93 @@
     if (a) { e.preventDefault(); }
   }, true);
 
+  /* ---------- guides d'alignement magnétiques (déplacement à la souris) ---------- */
+
+  var SNAP_PX = 6;                /* tolérance d'aimantation */
+  var alignGuideEl = null;
+
+  /* noyau pur : ancres de la sélection contre repères du document.
+     Renvoie { dx, dy, lines } : ajustement à appliquer au déplacement et
+     lignes à tracer (v = verticale à x, h = horizontale à y). */
+  function snapCore(ax, ay, edges) {
+    var res = { dx: 0, dy: 0, lines: [] };
+    var pick = function (anchors, edgeList) {
+      var best = null;
+      for (var i = 0; i < anchors.length; i++) {
+        for (var j = 0; j < edgeList.length; j++) {
+          var d = edgeList[j] - anchors[i];
+          if (Math.abs(d) <= SNAP_PX && (!best || Math.abs(d) < Math.abs(best.d))) {
+            best = { d: d, at: edgeList[j] };
+          }
+        }
+      }
+      return best;
+    };
+    var bx = pick(ax, edges.x), by = pick(ay, edges.y);
+    if (bx) { res.dx = bx.d; res.lines.push({ v: bx.at }); }
+    if (by) { res.dy = by.d; res.lines.push({ h: by.at }); }
+    return res;
+  }
+
+  /* repères possibles au départ du glissement : bords, centres et
+     milieux de tous les éléments visibles, plus les bords de page. */
+  function snapEdges(sel) {
+    var edges = { x: [], y: [] };
+    var all = document.querySelectorAll('body *');
+    for (var i = 0; i < all.length; i++) {
+      var el = all[i];
+      if (el.hasAttribute && el.hasAttribute('data-ed-injected')) { continue; }
+      var skip = false;
+      for (var j = 0; j < sel.length; j++) {
+        var s = sel[j];
+        if (el === s || s.contains(el) || el.contains(s)) { skip = true; break; }
+      }
+      if (skip) { continue; }
+      var cs;
+      try { cs = getComputedStyle(el); } catch (err) { continue; }
+      if (cs.display === 'none' || cs.visibility === 'hidden') { continue; }
+      var r = el.getBoundingClientRect();
+      if (r.width < 4 || r.height < 4) { continue; }
+      edges.x.push(r.left, r.left + r.width / 2, r.right);
+      edges.y.push(r.top, r.top + r.height / 2, r.bottom);
+    }
+    var W = (document.documentElement && document.documentElement.clientWidth) || 794;
+    edges.x.push(0, W / 2, W);
+    return edges;
+  }
+
+  /* aimantation de la sélection en cours de glissement */
+  function snapSelection(sel, edges) {
+    if (!sel.length || !edges) { return { dx: 0, dy: 0, lines: [] }; }
+    var l = Infinity, tp = Infinity, rt = -Infinity, bt = -Infinity;
+    sel.forEach(function (el) {
+      var r = el.getBoundingClientRect();
+      l = Math.min(l, r.left); tp = Math.min(tp, r.top);
+      rt = Math.max(rt, r.right); bt = Math.max(bt, r.bottom);
+    });
+    return snapCore([l, (l + rt) / 2, rt], [tp, (tp + bt) / 2, bt], edges);
+  }
+
+  /* tracé des lignes d'alignement (session uniquement) */
+  function drawAlignGuides(lines) {
+    if (alignGuideEl && alignGuideEl.isConnected) { alignGuideEl.remove(); }
+    alignGuideEl = null;
+    if (!lines || !lines.length) { return; }
+    var g = document.createElement('div');
+    g.setAttribute('data-ed-injected', '1');
+    g.style.cssText = 'position:absolute;top:0;left:0;pointer-events:none;z-index:2147483645;';
+    lines.forEach(function (ln) {
+      var d = document.createElement('div');
+      d.setAttribute('data-ed-injected', '1');
+      d.style.cssText = (ln.v !== undefined) ?
+        ('position:absolute;left:' + ln.v + 'px;top:0;bottom:0;width:1px;background:#ff2d78;') :
+        ('position:absolute;top:' + ln.h + 'px;left:0;right:0;height:1px;background:#ff2d78;');
+      g.appendChild(d);
+    });
+    (document.documentElement || document.body).appendChild(g);
+    alignGuideEl = g;
+  }
+
   document.addEventListener('contextmenu', function (e) {
     if (!advOn) { return; }              /* menu navigateur en mode texte seul */
     if (e.target && e.target.closest && e.target.closest('[data-ed-injected]')) {
@@ -1105,7 +1243,8 @@
       var st = advStateOf(el);
       return { el: el, tx: st.tx, ty: st.ty };
     });
-    dragging = { mode: 'move', items: items, sx: e.clientX, sy: e.clientY, moved: false };
+    dragging = { mode: 'move', items: items, sx: e.clientX, sy: e.clientY, moved: false,
+      edges: snapEdges(advSelArr) };   /* repères d'alignement figés au départ */
     document.body.classList.add('ed-adv-dragging');
   }, true);
 
@@ -1117,12 +1256,18 @@
         advResize(dragging.el, dragging.w + dx, dragging.h + dy);
       } else {
         if (dx || dy) { dragging.moved = true; }
+        var adj = { dx: 0, dy: 0, lines: [] };
+        if (dragging.edges && (dx || dy)) {
+          adj = snapSelection(advSelArr, dragging.edges);
+          dx += adj.dx; dy += adj.dy;
+        }
         dragging.items.forEach(function (it) {
           var st = advStateOf(it.el);
           st.tx = it.tx + dx; st.ty = it.ty + dy;
           advApply(it.el);
         });
         updateBoxes();
+        drawAlignGuides(adj.lines);
       }
       return;
     }
@@ -1139,6 +1284,7 @@
   document.addEventListener('mouseup', function (e) {
     if (dragging) {
       document.body.classList.remove('ed-adv-dragging');
+      drawAlignGuides(null);
       if (dragging.moved) {
         if (dragging.mode === 'move' && dragging.items) {
           pushUndo({
@@ -1461,7 +1607,14 @@
     if (f) {
       try { window.parent.postMessage({ source: 'ed-inject', kind: 'file-drop', file: f }, '*'); }
       catch (err) { /* silencieux */ }
+      notify('drag-out');
+      return;
     }
+    /* dépôt d'un élément de la bibliothèque (glisser-déposer) */
+    var dh = '';
+    try { dh = e.dataTransfer ? String(e.dataTransfer.getData('text/html') || '') : ''; }
+    catch (err) { dh = ''; }
+    if (dh) { insertAtHtml(dh, e.clientX, e.clientY); }
     notify('drag-out');
   }
   document.addEventListener('dragenter', function (e) {
@@ -1570,6 +1723,8 @@
         treeChanged();
       },
       insertElement: insertElementHtml,
+      insertAt: insertAtHtml,
+      snapCore: snapCore,
       snapshot: snapshotEl,
       undo: applyUndo,
       redo: applyRedo,
@@ -1583,7 +1738,8 @@
      laisser voir le fond du site entre les pages, comme sur les côtés.
      html et body d'abord, mais aussi les conteneurs intermédiaires qui
      peignent un fond : sinon l'espace entre les pages reste blanc. */
-  if (pageBlocks() >= 2) {
+  if (pageBlocks() >= 1) {          /* dès la première page détectée : le tour
+                                     de page redevient transparent, comme entre les pages */
     var trStyle = document.createElement('style');
     trStyle.setAttribute('data-ed-injected', '1');
     trStyle.textContent =

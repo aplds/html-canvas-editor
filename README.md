@@ -84,9 +84,14 @@ Visible uniquement en mode avancé.
 
 - **Éléments** : bibliothèque personnelle, vide au départ. Sélectionnez
   un élément du document (mode avancé) puis « Stocker la sélection » ;
-  chaque élément stocké peut être réinséré comme copie dans n'importe quel
-  document (« Insérer », placé après la sélection courante). La
-  bibliothèque reste dans le ``localStorage`` du navigateur.
+  chaque élément stocké se réinsère par **glisser-déposer** à
+  l'emplacement exact pointé dans le document. Survoler une ligne
+  affiche un **aperçu flottant** du rendu. La bibliothèque reste dans
+  le ``localStorage`` du navigateur.
+- **Panneaux repliables et redimensionnables** : les deux panneaux
+  latéraux se replient d'un clic (bande de réouverture en bord de
+  scène) et se redimensionnent par leur poignée ; l'état est mémorisé
+  entre les sessions.
 - **Structure** : arbre du document ouvert. Les éléments portent des
   **noms amicaux** (Titre principal, Paragraphe, Image…), numérotés en
   cas de doublons, suivis d'un aperçu discret (extrait de texte ou
@@ -114,12 +119,18 @@ Visible uniquement en mode avancé.
 - **Document entier** : le cadre s'étire à la hauteur réelle du
   contenu, il n'y a qu'une seule zone de défilement (celle de la
   fenêtre) ; dans les documents à pages empilées, le fond du site
-  apparaît entre les pages au lieu du fond du document (neutralisation
-  de session uniquement, jamais exportée).
+  apparaît autour des pages au lieu du fond du document, dès la
+  première page (neutralisation de session uniquement, jamais
+  exportée).
 - **Repères A4** : pour les documents au fil continu (sans blocs de
   pages), des lignes de coupe indiquent en aperçu où l'impression
-  coupera les pages ; désactivables (menu **Affichage**), jamais
-  exportées, sans objet pour les documents déjà empilés.
+  coupera les pages ; pour les documents déjà empilés, des traits de
+  coupe marquent les coins de chaque page. Désactivables (menu
+  **Affichage**), jamais exportés.
+- **Guides d'alignement** : pendant un déplacement en mode avancé, des
+  guides magnétiques (bords, centres, limites de page) aident à
+  aligner l'élément sur le reste du document ; aimantation à 6 px,
+  aperçu uniquement.
 - **Règles graduées et grille** : règles en pixels le long du document,
   grille de cadrillage facultative, alignées sur le contenu à n'importe
   quel zoom (menu **Affichage**) ; aperçu uniquement, jamais exportées.
@@ -158,7 +169,7 @@ Visible uniquement en mode avancé.
   seule action. Dans une zone de texte, l'annulation reste mot à mot
   (navigateur).
 - **Blocs intégrés** : la bibliothèque propose des blocs prêts à
-  insérer (en-tête, paragraphe, carte, liste, citation, pied), toujours
+  glisser (en-tête, paragraphe, carte, liste, citation, pied), toujours
   disponibles, à côté des éléments stockés depuis le document.
 - **Brouillon local** : le document en cours d'édition (corps, formes et
   historique) est sauvegardé automatiquement dans le navigateur ; l'écran

@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.19';
+  var VERSION = '1.20';
 
   /* résolu relativement au script (pas à la page) : fiable quel que soit le dossier */
   var INJECT_URL = new URL('inject.js',
@@ -39,6 +39,11 @@
       'ctx-link-open': 'Ouvrir le lien dans un onglet',
       'ctx-link-unwrap': 'Retirer le lien (conserver le texte)',
       'ctx-link-prompt': 'Adresse du lien (laisser vide pour la retirer)',
+      'lib-hint': 'Glissez un \u00e9l\u00e9ment vers le document pour l\u2019ins\u00e9rer.',
+      'panel-fold-t': 'Replier ce panneau',
+      'panel-resize-t': 'Redimensionner ce panneau',
+      'lib-open-t': 'Afficher les \u00e9l\u00e9ments',
+      'tree-open-t': 'Afficher la structure',
       'btn-pdf': 'Exporter PDF',
       'btn-pdf-t': 'Exporter en PDF (Ctrl+P) : ouvre la boîte d\u2019impression, choisir « Enregistrer au format PDF ». Le format du fichier est respecté et les polices utilisées (même installées sur l\u2019ordinateur) sont embarquées dans le PDF.',
       'btn-tab': 'Ouvrir dans un onglet',
@@ -163,6 +168,11 @@
       'ctx-link-open': 'Open link in a tab',
       'ctx-link-unwrap': 'Remove link (keep text)',
       'ctx-link-prompt': 'Link address (leave empty to remove)',
+      'lib-hint': 'Drag an element onto the document to insert it.',
+      'panel-fold-t': 'Collapse this panel',
+      'panel-resize-t': 'Resize this panel',
+      'lib-open-t': 'Show elements',
+      'tree-open-t': 'Show structure',
       'btn-pdf': 'Export PDF',
       'btn-pdf-t': 'Export to PDF (Ctrl+P): opens the print dialog, choose "Save as PDF". The file format is respected and the fonts used (even those installed on the computer) are embedded in the PDF.',
       'btn-tab': 'Open in a tab',
@@ -333,6 +343,7 @@
     guides: true,                /* repères A4 en aperçu (documents continus) */
     rules: true,                 /* règles graduées autour du document */
     grid: false,                 /* grille de cadrillage en aperçu */
+    libOpen: true, treeOpen: true,   /* panneaux latéraux dépliés */
     hist: null,                  /* mod\u00E8le CanvasXML : versions, branches, assets */
     histView: '',                /* branche affich\u00E9e dans la modale Historique */
     renderedHtml: '',
@@ -495,11 +506,48 @@
     }
   }
 
-  /* les panneaux d'outils (éléments, structure) sont réservés au mode avancé */
+  /* les panneaux d'outils (éléments, structure) sont réservés au mode avancé ;
+     chacun se replie et se redimensionne, préférence mémorisée */
   function updatePanels() {
     var show = state.advanced && !!state.renderedHtml;
-    el.lib.hidden = !show;
-    el.tree.hidden = !show;
+    el.lib.hidden = !(show && state.libOpen);
+    el.tree.hidden = !(show && state.treeOpen);
+    if (el.libOpenStrip) { el.libOpenStrip.hidden = !(show && !state.libOpen); }
+    if (el.treeOpenStrip) { el.treeOpenStrip.hidden = !(show && !state.treeOpen); }
+  }
+  function setPanel(which, open) {
+    if (which === 'lib') { state.libOpen = open; store('ed-lib-open', open ? '1' : '0'); }
+    else { state.treeOpen = open; store('ed-tree-open', open ? '1' : '0'); }
+    hideLibPreview();
+    updatePanels();
+    fitZoom();                    /* la largeur utile change */
+  }
+  /* poignée de redimensionnement d'un panneau (bord interne) */
+  function addPanelResize(panel, side, key) {
+    var h = document.createElement('div');
+    h.className = 'ed-panel-resize';
+    h.title = t('panel-resize-t');
+    panel.appendChild(h);
+    h.addEventListener('mousedown', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      var move = function (ev) {
+        var r = panel.getBoundingClientRect();
+        var w = side === 'left' ? (ev.clientX - r.left) : (r.right - ev.clientX);
+        w = Math.max(180, Math.min(520, w));
+        panel.style.width = Math.round(w) + 'px';
+        store(key, String(Math.round(w)));
+        fitZoom();
+      };
+      var up = function () {
+        document.removeEventListener('mousemove', move);
+        document.removeEventListener('mouseup', up);
+        document.body.classList.remove('ed-panel-resizing');
+      };
+      document.body.classList.add('ed-panel-resizing');
+      document.addEventListener('mousemove', move);
+      document.addEventListener('mouseup', up);
+    });
   }
   /* i18n du document rendu : libellés du menu contextuel + noms amicaux */
   function sendInjectI18n() {
@@ -828,22 +876,53 @@
     { label: 'Citation', html: '<blockquote style="margin:0 0 14px;padding:8px 16px;border-left:4px solid #8a929e;color:#444444;font-style:italic;line-height:1.5">Une citation marquante.</blockquote>' },
     { label: 'Pied', html: '<footer style="margin-top:24px;padding-top:10px;border-top:1px solid #d0d4da;color:#666666;font-size:12px">Pied de document</footer>' }
   ];
+  /* aperçu au survol d'un \u00e9l\u00e9ment de la biblioth\u00e8que : petite bo\u00eete
+     HTML flottante rendue dans une iframe isol\u00e9e */
+  var libPreview = null;
+  function hideLibPreview() {
+    if (libPreview && libPreview.isConnected) { libPreview.remove(); }
+    libPreview = null;
+  }
+  function showLibPreview(html, row) {
+    hideLibPreview();
+    var d = document.createElement('div');
+    d.id = 'ed-lib-preview';
+    var ifr = document.createElement('iframe');
+    ifr.setAttribute('title', t('lib-hint'));
+    var doc = looksLikeHtml(html) ? html :
+      '<!DOCTYPE html><html><head><meta charset="utf-8"><style>html,body{margin:0;padding:6px;' +
+      'font:13px/1.45 system-ui,-apple-system,sans-serif;background:#ffffff}</style></head><body>' +
+      html + '</body></html>';
+    ifr.srcdoc = doc;
+    d.appendChild(ifr);
+    document.body.appendChild(d);
+    var r = row.getBoundingClientRect();
+    var w = 250, h = 180;
+    d.style.left = Math.min(window.innerWidth - w - 8, r.right + 10) + 'px';
+    d.style.top = Math.max(8, Math.min(window.innerHeight - h - 8, r.top)) + 'px';
+    libPreview = d;
+  }
+
   function libRow(it, removable) {
     var row = document.createElement('div');
     row.className = 'ed-lib-item';
+    row.draggable = true;
     var nm = document.createElement('span');
     nm.className = 'ed-lib-name';
     nm.textContent = it.label || it.html.slice(0, 40);
     nm.title = it.label || '';
-    var bIns = document.createElement('button');
-    bIns.className = 'ed-btn';
-    bIns.textContent = t('btn-insert');
-    bIns.addEventListener('click', function () {
-      if (!state.renderedHtml) { return; }
-      postToDoc({ kind: 'insert-element', html: it.html });
-      toast(t('inserted'));
+    row.appendChild(nm);
+    row.addEventListener('dragstart', function (ev) {
+      hideLibPreview();
+      if (!state.renderedHtml) { ev.preventDefault(); return; }
+      try {
+        ev.dataTransfer.setData('text/html', it.html);
+        ev.dataTransfer.setData('text/plain', it.label || '');
+        ev.dataTransfer.effectAllowed = 'copy';
+      } catch (err) { /* silencieux */ }
     });
-    row.appendChild(nm); row.appendChild(bIns);
+    row.addEventListener('mouseenter', function () { showLibPreview(it.html, row); });
+    row.addEventListener('mouseleave', hideLibPreview);
     if (removable) {
       var bDel = document.createElement('button');
       bDel.className = 'ed-btn ed-lib-del';
@@ -873,22 +952,7 @@
       secA.textContent = t('lib-assets');
       list.appendChild(secA);
       state.hist.assets.forEach(function (a) {
-        var row = document.createElement('div');
-        row.className = 'ed-lib-item';
-        var nm = document.createElement('span');
-        nm.className = 'ed-lib-name';
-        nm.textContent = a.label || a.id;
-        nm.title = a.id;
-        var bIns = document.createElement('button');
-        bIns.className = 'ed-btn';
-        bIns.textContent = t('btn-insert');
-        bIns.addEventListener('click', function () {
-          if (!state.renderedHtml) { return; }
-          postToDoc({ kind: 'insert-element', html: a.html });
-          toast(t('inserted'));
-        });
-        row.appendChild(nm); row.appendChild(bIns);
-        list.appendChild(row);
+        list.appendChild(libRow({ label: a.label || a.id, html: a.html }, false));
       });
     }
     if (state.elements.length) {
@@ -1398,6 +1462,24 @@
     el.btnStore.addEventListener('click', function () {
       postToDoc({ kind: 'store-selection' });
     });
+
+    /* panneaux lat\u00e9raux : repliage, bandes de r\u00e9ouverture, redimensionnement */
+    el.libFold = $('ed-lib-fold'); el.treeFold = $('ed-tree-fold');
+    el.libOpenStrip = $('ed-lib-open'); el.treeOpenStrip = $('ed-tree-open');
+    if (el.libFold) { el.libFold.addEventListener('click', function () { setPanel('lib', false); }); }
+    if (el.treeFold) { el.treeFold.addEventListener('click', function () { setPanel('tree', false); }); }
+    if (el.libOpenStrip) { el.libOpenStrip.addEventListener('click', function () { setPanel('lib', true); }); }
+    if (el.treeOpenStrip) { el.treeOpenStrip.addEventListener('click', function () { setPanel('tree', true); }); }
+    el.libList.addEventListener('scroll', hideLibPreview);
+    state.libOpen = readStore('ed-lib-open') !== '0';
+    state.treeOpen = readStore('ed-tree-open') !== '0';
+    var lw0 = parseInt(readStore('ed-lib-w'), 10);
+    if (lw0 >= 180 && lw0 <= 520) { el.lib.style.width = lw0 + 'px'; }
+    var tw0 = parseInt(readStore('ed-tree-w'), 10);
+    if (tw0 >= 180 && tw0 <= 520) { el.tree.style.width = tw0 + 'px'; }
+    addPanelResize(el.lib, 'left', 'ed-lib-w');
+    addPanelResize(el.tree, 'right', 'ed-tree-w');
+    updatePanels();
     el.btnResume.addEventListener('click', function () {
       var o = readAutosave();
       if (!o) { updateResumeBar(); return; }
@@ -1492,13 +1574,21 @@
     var dragDepth = 0;
     var dragShow = function () { $('ed-dropzone').classList.add('ed-on'); };
     var dragHide = function () { dragDepth = 0; $('ed-dropzone').classList.remove('ed-on'); };
+    /* la zone de d\u00e9p\u00f4t ne s'allume que pour les fichiers : les \u00e9l\u00e9ments
+       de la biblioth\u00e8que se d\u00e9posent dans le document, pas dans la page */
+    var hasFiles = function (ev) {
+      return !!(ev.dataTransfer && ev.dataTransfer.types &&
+        Array.prototype.indexOf.call(ev.dataTransfer.types, 'Files') !== -1);
+    };
     document.addEventListener('dragenter', function (e) {
       e.preventDefault();
+      if (!hasFiles(e)) { return; }
       dragDepth++;
       dragShow();
     });
     document.addEventListener('dragover', function (e) {
       e.preventDefault();
+      if (!hasFiles(e)) { return; }
       if (!dragDepth) { dragDepth = 1; }
       dragShow();
     });
@@ -1509,6 +1599,7 @@
     document.addEventListener('drop', function (e) {
       e.preventDefault();
       dragHide();
+      if (!hasFiles(e)) { return; }
       var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
       if (f) { depositFile(f); }
     });
