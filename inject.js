@@ -23,13 +23,6 @@
   var hadClass = [];      /* par zone : présence d'un attribut class à l'origine */
   var bodyHadClass = false;
   var skeleton = '';
-  var fallback = false;
-
-  function plaintextOnlySupported() {
-    var t = document.createElement('div');
-    t.contentEditable = 'plaintext-only';
-    return t.contentEditable === 'plaintext-only';
-  }
 
   function computeSkeleton() {
     var parts = [];
@@ -47,7 +40,6 @@
     zones = [];
     originals = [];
     hadClass = [];
-    fallback = !plaintextOnlySupported();
     document.querySelectorAll('[data-ed-idx]').forEach(function (el) {
       el.removeAttribute('data-ed-idx');
       el.removeAttribute('contenteditable');
@@ -84,7 +76,13 @@
   /* mode d'édition d'une zone selon l'état courant */
   function zoneMode() {
     if (advOn) { return 'false'; }
-    return fallback ? 'true' : 'plaintext-only';
+    /* mode riche ("true") partout : Chrome force white-space:pre-wrap sur
+       les hôtes "plaintext-only", ce qui rendait visibles les sauts de
+       ligne du code source et déplaçait le texte (rendu différent selon
+       que le mode avancé était actif). Le mode riche ne force rien ; le
+       texte seul est garanti par interception : Entrée bloquée dans une
+       zone, collage sans mise en forme, Ctrl+B/I/U sans effet. */
+    return 'true';
   }
 
   /* ---------- format de page ---------- */
@@ -615,7 +613,7 @@
 
   /* double-clic : édition ponctuelle d'une zone, ou entrée dans un groupe */
   function advEditZone(z) {
-    var mode = fallback ? 'true' : 'plaintext-only';
+    var mode = 'true';   /* cf. zoneMode : jamais plaintext-only (pre-wrap forcé) */
     z.setAttribute('contenteditable', mode);
     z.focus();
     try {
@@ -974,8 +972,8 @@
     }
     /* Ctrl+Z / Ctrl+Y / Ctrl+Maj+Z : annulation et rétablissement natifs,
        laissés au navigateur (mot à mot dans la zone). */
-    if (fallback && (e.ctrlKey || e.metaKey) && /^[biu]$/i.test(e.key)) {
-      e.preventDefault(); /* mode repli : jamais de mise en forme maison */
+    if ((e.ctrlKey || e.metaKey) && /^[biu]$/i.test(e.key)) {
+      e.preventDefault(); /* jamais de mise en forme maison (mode riche) */
     }
   }
 

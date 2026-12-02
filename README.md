@@ -101,6 +101,12 @@ Visible uniquement en mode avancé.
   fenêtre) ; dans les documents à pages empilées, le fond du site
   apparaît entre les pages au lieu du fond du document (neutralisation
   de session uniquement, jamais exportée).
+- **Rendu fidèle** : éditer ne change pas la mise en page. Les zones
+  utilisent l'édition riche du navigateur (jamais "plaintext-only" :
+  Chrome y force `white-space: pre-wrap`, ce qui rend visibles les
+  retours à la ligne du code source et décale le texte) ; le texte
+  seul reste garanti par interception (Entrée bloquée dans une zone,
+  collage sans mise en forme, Ctrl+B/I/U sans effet).
 - **Format adaptatif** : le cadre suit le format du document (détection
   `@page { size }`, formats nommés A3/A4/A5/letter/legal, mm/cm/in/pt,
   orientation portrait/paysage, conteneur page/slide/canvas/sheet).

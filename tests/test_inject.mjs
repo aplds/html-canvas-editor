@@ -77,4 +77,21 @@ assert.ok(!dom2.window.document.querySelector('.retenir h2').hasAttribute('data-
     'drop doit être relayé au parent');
 }
 
-console.log('OK — 7 groupes de tests passés (' + zones.length + ' zones détectées).');
+/* 8. fidélité du rendu : white-space naturel gelé, jamais exporté */
+{
+  const dom2 = charge('<!DOCTYPE html><html><head><style>@page { size: A4 }</style></head><body>'
+    + '<div class="page"><p id="a">Texte simple sur une ligne</p>'
+    + '<p id="b" style="white-space: pre-wrap; color: #333">Texte preformate</p></div></body></html>');
+  const d2 = dom2.window, dd = d2.document;
+  const za = dd.getElementById('a'), zb = dd.getElementById('b');
+  assert.ok(za && za.hasAttribute('data-ed-idx'), 'zone simple marquee');
+  assert.ok(zb && zb.hasAttribute('data-ed-idx'), 'zone pre-wrap marquee');
+  const ser = d2.LD.serialize();
+  assert.ok(ser.indexOf('pre-wrap') !== -1, 'le white-space propre du document est conserve');
+  assert.ok(ser.indexOf('#333') !== -1, 'les styles inline du document sont conserves');
+  const sa = /<p id="a"[^>]*>/.exec(ser);
+  assert.ok(sa && sa[0].indexOf('white-space') === -1,
+    'rien de pose sur une zone simple : ' + JSON.stringify(sa && sa[0]));
+}
+
+console.log('OK — 8 groupes de tests passés (' + zones.length + ' zones détectées).');
