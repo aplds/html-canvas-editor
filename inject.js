@@ -236,7 +236,14 @@
   function renameEl(el, name) {
     if (!el) { return; }
     var v = (name || '').trim().slice(0, 60);
+    var before = nameMap.has(el) ? nameMap.get(el) : null;
     if (v) { nameMap.set(el, v); } else { nameMap.delete(el); }
+    if (v !== before) {
+      pushUndo({
+        undo: function () { if (before !== null) { nameMap.set(el, before); } else { nameMap.delete(el); } },
+        redo: function () { if (v) { nameMap.set(el, v); } else { nameMap.delete(el); } }
+      });
+    }
     treeChanged();
   }
   function hintOf(el) {
@@ -277,17 +284,25 @@
     }
     return false;
   }
-  function toggleLockEl(el) {
-    if (!el) { return; }
-    if (lockedSet.has(el)) {
-      lockedSet.delete(el);
-      if (el.matches && el.matches('.ed-zone')) { el.setAttribute('contenteditable', zoneMode()); }
-    } else {
+  function setLockState(el, locked) {
+    if (locked) {
       lockedSet.add(el);
       advSelArr = advSelArr.filter(function (x) { return x !== el && !el.contains(x); });
       if (el.matches && el.matches('.ed-zone')) { el.setAttribute('contenteditable', 'false'); }
+    } else {
+      lockedSet.delete(el);
+      if (el.matches && el.matches('.ed-zone')) { el.setAttribute('contenteditable', zoneMode()); }
     }
     updateBoxes();
+  }
+  function toggleLockEl(el) {
+    if (!el) { return; }
+    var before = lockedSet.has(el);
+    setLockState(el, !before);
+    pushUndo({
+      undo: function () { if (el.isConnected) { setLockState(el, before); } },
+      redo: function () { if (el.isConnected) { setLockState(el, !before); } }
+    });
   }
 
   /* translation ajoutée à un élément (compose avec la transformation d'origine) */
@@ -347,8 +362,7 @@
 
   /* Réinitialiser un élément : retire la géométrie inline posée par
      l'éditeur (déplacement, taille) et rend les valeurs d'origine. */
-  function resetElement(el) {
-    if (!el) { return false; }
+  function resetElGeom(el) {
     var st = advMap.get(el);
     if (!st) { return false; }
     if (st.orig) { el.style.transform = st.orig; } else { el.style.removeProperty('transform'); }
@@ -359,14 +373,37 @@
     }
     advDirty = true;
     updateBoxes();
+    return true;
+  }
+  function resetElement(el) {
+    if (!el) { return false; }
+    var st = advMap.get(el);
+    if (!st) { return false; }
+    var b = { tx: st.tx, ty: st.ty, ow: st.ow, oh: st.oh, resized: !!st.resized,
+      w: el.style.width || '', h: el.style.height || '' };
+    resetElGeom(el);
     notify('input');
+    pushUndo({
+      undo: function () {
+        if (!el.isConnected) { return; }
+        var s2 = advStateOf(el);
+        s2.tx = b.tx; s2.ty = b.ty; s2.resized = b.resized; s2.ow = b.ow; s2.oh = b.oh;
+        if (b.w) { el.style.width = b.w; } else { el.style.removeProperty('width'); }
+        if (b.h) { el.style.height = b.h; } else { el.style.removeProperty('height'); }
+        advApply(el);
+        advDirty = true; updateBoxes();
+      },
+      redo: function () { if (el.isConnected) { resetElGeom(el); } }
+    });
     return true;
   }
   /* suppression dirigée (menu contextuel, arbre) */
   function deleteEl(el) {
     if (!el || isLocked(el)) { return; }
     advSelArr = advSelArr.filter(function (x) { return x !== el && !el.contains(x); });
+    var captured = captureRemoval([el]);
     advRemove(el);
+    pushUndo({ undo: makeReinsert(captured), redo: makeRemove(captured) });
     updateBoxes();
     notify('input');
   }
@@ -454,6 +491,16 @@
     advSelArr.forEach(function (e) { memberGroup.set(e, g); });
     escGroup = null;
     updateBoxes();
+    pushUndo({
+      undo: function () { if (groups.indexOf(g) !== -1) { dissolveGroup(g); updateBoxes(); } },
+      redo: function () {
+        if (groups.indexOf(g) === -1) {
+          groups.push(g);
+          g.members.forEach(function (e) { if (e.isConnected) { memberGroup.set(e, g); } });
+          updateBoxes();
+        }
+      }
+    });
     notify('grouped', { id: g.id });
     return true;
   }
@@ -468,6 +515,16 @@
     dissolveGroup(g);
     escGroup = null;
     updateBoxes();
+    pushUndo({
+      undo: function () {
+        if (groups.indexOf(g) === -1) {
+          groups.push(g);
+          g.members.forEach(function (e) { if (e.isConnected) { memberGroup.set(e, g); } });
+          updateBoxes();
+        }
+      },
+      redo: function () { if (groups.indexOf(g) !== -1) { dissolveGroup(g); updateBoxes(); } }
+    });
     notify('ungrouped', {});
     return true;
   }
@@ -491,6 +548,89 @@
       label: advSelArr.length ? friendlyLabel(primarySel()) : ''
     });
     treeChanged();
+  }
+
+  /* ---------- undo / redo global (actions structurelles) ----------
+
+     Pile d'entrées { undo: fn, redo: fn }. Les retouches de texte dans une
+     zone restent à l'annulation native du navigateur (mot à mot) :
+     Ctrl+Z n'est intercepté que hors d'une zone en cours d'édition, et
+     seulement tant qu'il reste une action structurelle à annuler. */
+  var UNDO_MAX = 100;
+  var undoStack = [];
+  var redoStack = [];
+  var keyMoveAt = 0;
+  function pushUndo(entry) {
+    if (!entry) { return; }
+    undoStack.push(entry);
+    if (undoStack.length > UNDO_MAX) { undoStack.shift(); }
+    redoStack = [];
+  }
+  function afterStructural() {
+    advSelArr = advSelArr.filter(function (x) { return x && x.isConnected && !isLocked(x); });
+    escGroup = null;
+    advDirty = true;
+    mark();
+    updateBoxes();
+    treeChanged();
+    notify('input');
+    notify('marked');
+  }
+  function applyUndo() {
+    var u = undoStack.pop();
+    if (!u) { return false; }
+    u.undo();
+    redoStack.push(u);
+    afterStructural();
+    return true;
+  }
+  function applyRedo() {
+    var u = redoStack.pop();
+    if (!u) { return false; }
+    u.redo();
+    undoStack.push(u);
+    afterStructural();
+    return true;
+  }
+  /* positions { el, tx, ty } : rétablir un déplacement (annulable) */
+  function applyPositions(list) {
+    return function () {
+      list.forEach(function (it) {
+        if (!it.el || !it.el.isConnected) { return; }
+        var st = advStateOf(it.el);
+        st.tx = it.tx; st.ty = it.ty;
+        advApply(it.el);
+      });
+      advDirty = true;
+      updateBoxes();
+    };
+  }
+  function snapshotPositions(list) {
+    return list.map(function (el) {
+      var st = advStateOf(el);
+      return { el: el, tx: st.tx, ty: st.ty };
+    });
+  }
+  /* réinsertion d'éléments retirés (parent, voisin et groupe capturés) */
+  function captureRemoval(list) {
+    return list.filter(function (el) { return el && el.parentNode; }).map(function (el) {
+      return { el: el, parent: el.parentNode, next: el.nextSibling, g: memberGroup.get(el) };
+    });
+  }
+  function makeReinsert(captured) {
+    return function () {
+      captured.forEach(function (c) {
+        if (!c.el.isConnected && c.parent && c.parent.isConnected) {
+          c.parent.insertBefore(c.el, (c.next && c.next.isConnected) ? c.next : null);
+        }
+        if (c.g && groups.indexOf(c.g) !== -1) { c.g.members.add(c.el); memberGroup.set(c.el, c.g); }
+      });
+    };
+  }
+  function makeRemove(captured) {
+    return function () {
+      captured.forEach(function (c) { if (c.el.isConnected) { advRemove(c.el); } });
+    };
   }
 
   /* ---------- arbre structurel ---------- */
@@ -611,11 +751,18 @@
       while (d.firstChild) { frag.appendChild(d.firstChild); }
     }
     var first = frag.firstElementChild || null;
+    var tops = [].slice.call(frag.children);   /* annulation : nœuds racine insérés */
     var anchor = primarySel();
     if (anchor && anchor.parentNode) {
       anchor.parentNode.insertBefore(frag, anchor.nextSibling);
     } else {
       document.body.appendChild(frag);
+    }
+    var placed = tops.map(function (n) {
+      return { el: n, parent: n.parentNode, next: n.nextSibling, g: null };
+    });
+    if (placed.length) {
+      pushUndo({ undo: makeRemove(placed), redo: makeReinsert(placed) });
     }
     advDirty = true;
     mark();                          /* les textes de la copie deviennent éditables */
@@ -748,8 +895,10 @@
     if (e.target && e.target.closest && e.target.closest('.ed-adv-handle') && advSelArr.length === 1) {
       e.preventDefault();
       var r0 = primarySel().getBoundingClientRect();
-      dragging = { mode: 'resize', el: primarySel(), sx: e.clientX, sy: e.clientY,
-        w: r0.width, h: r0.height, moved: false };
+      var ps = primarySel();
+      dragging = { mode: 'resize', el: ps, sx: e.clientX, sy: e.clientY,
+        w: r0.width, h: r0.height, moved: false,
+        sw: ps.style.width || '', sh: ps.style.height || '' };
       document.body.classList.add('ed-adv-dragging');
       return;
     }
@@ -818,7 +967,32 @@
   document.addEventListener('mouseup', function (e) {
     if (dragging) {
       document.body.classList.remove('ed-adv-dragging');
-      if (dragging.moved) { notify('input'); }
+      if (dragging.moved) {
+        if (dragging.mode === 'move' && dragging.items) {
+          pushUndo({
+            undo: applyPositions(dragging.items),
+            redo: applyPositions(snapshotPositions(dragging.items.map(function (it) { return it.el; })))
+          });
+        } else if (dragging.mode === 'resize' && dragging.el) {
+          var rz = dragging.el;
+          var after = { w: rz.style.width || '', h: rz.style.height || '' };
+          pushUndo({
+            undo: function () {
+              if (!rz.isConnected) { return; }
+              if (dragging.sw) { rz.style.width = dragging.sw; } else { rz.style.removeProperty('width'); }
+              if (dragging.sh) { rz.style.height = dragging.sh; } else { rz.style.removeProperty('height'); }
+              advDirty = true; updateBoxes();
+            },
+            redo: function () {
+              if (!rz.isConnected) { return; }
+              if (after.w) { rz.style.width = after.w; } else { rz.style.removeProperty('width'); }
+              if (after.h) { rz.style.height = after.h; } else { rz.style.removeProperty('height'); }
+              advDirty = true; updateBoxes();
+            }
+          });
+        }
+        notify('input');
+      }
       dragging = null;
       return;
     }
@@ -945,6 +1119,24 @@
       notify('ctrl-p');        /* l'éditeur prépare l'export PDF */
       return;
     }
+    /* Ctrl+Z / Ctrl+Y / Ctrl+Maj+Z : annulation et rétablissement globaux
+       des actions structurelles. Dans une zone en cours d'édition, ou quand
+       la pile est vide, l'annulation native du navigateur garde la main. */
+    if ((e.ctrlKey || e.metaKey) && !e.altKey) {
+      var zk = (e.key || '').toLowerCase();
+      if (zk === 'z' && !e.shiftKey) {
+        if (advEditing() || !undoStack.length) { return; }
+        e.preventDefault();
+        applyUndo();
+        return;
+      }
+      if (zk === 'y' || (zk === 'z' && e.shiftKey)) {
+        if (advEditing() || !redoStack.length) { return; }
+        e.preventDefault();
+        applyRedo();
+        return;
+      }
+    }
     /* mode avancé : géométrie au clavier (hors édition de texte) */
     if (advOn && advSelArr.length && !advEditing()) {
       if (e.key === 'Delete' || e.key === 'Backspace') {
@@ -952,7 +1144,9 @@
         var toRemove = advSelArr.slice();
         advSelArr = [];
         escGroup = null;
+        var captured = captureRemoval(toRemove);
         toRemove.forEach(advRemove);
+        pushUndo({ undo: makeReinsert(captured), redo: makeRemove(captured) });
         updateBoxes();
         notify('input');
         return;
@@ -974,7 +1168,23 @@
         ArrowUp: [0, -step], ArrowDown: [0, step] };
       if (moves[e.key]) {
         e.preventDefault();
-        advMoveAll(moves[e.key][0], moves[e.key][1]);
+        /* annulation : les frappes successives se fondent en une entrée (~1 s) */
+        var sel = advSelArr.filter(function (x) { return x.isConnected && !isLocked(x); });
+        var now = Date.now();
+        var top = undoStack[undoStack.length - 1];
+        var co = top && top.keyEls && (now - keyMoveAt) < 1000 &&
+          sel.length === top.keyEls.length &&
+          sel.every(function (x) { return top.keyEls.indexOf(x) !== -1; });
+        if (co) {
+          advMoveAll(moves[e.key][0], moves[e.key][1]);
+          top.redo = applyPositions(snapshotPositions(sel));
+        } else {
+          var starts = snapshotPositions(sel);
+          advMoveAll(moves[e.key][0], moves[e.key][1]);
+          pushUndo({ undo: applyPositions(starts),
+            redo: applyPositions(snapshotPositions(sel)), keyEls: sel.slice() });
+        }
+        keyMoveAt = now;
         notify('input');
         return;
       }
@@ -1111,6 +1321,10 @@
       },
       insertElement: insertElementHtml,
       snapshot: snapshotEl,
+      undo: applyUndo,
+      redo: applyRedo,
+      undoDepth: function () { return undoStack.length; },
+      redoDepth: function () { return redoStack.length; },
       /* re-marquage public (après insertion, le parent peut rafraîchir) */
       remark: mark
     } };

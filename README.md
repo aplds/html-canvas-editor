@@ -125,6 +125,18 @@ Visible uniquement en mode avancé.
   panneau Structure, boutons « Tout déplier / Tout replier », zoom par
   Ctrl+molette sur le document, recadrage automatique à l'ouverture des
   panneaux, surimpression des panneaux sur les écrans étroits.
+- **Annulation globale** : Ctrl+Z / Ctrl+Y annulent et rétablissent les
+  actions structurelles du mode avancé (suppression, insertion,
+  déplacement, redimensionnement, groupe, verrou, renommage,
+  réinitialisation) ; les frappes fléchées successives se fondent en une
+  seule action. Dans une zone de texte, l'annulation reste mot à mot
+  (navigateur).
+- **Blocs intégrés** : la bibliothèque propose des blocs prêts à
+  insérer (en-tête, paragraphe, carte, liste, citation, pied), toujours
+  disponibles, à côté des éléments stockés depuis le document.
+- **Brouillon local** : le document en cours d'édition est sauvegardé
+  automatiquement dans le navigateur ; l'écran d'accueil propose de le
+  reprendre. Le brouillon disparaît dès l'export.
 - Les préférences (thème, langue) restent dans le ``localStorage`` du
   navigateur : rien n'est envoyé nulle part.
 

@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.13';
+  var VERSION = '1.14';
 
   /* résolu relativement au script (pas à la page) : fiable quel que soit le dossier */
   var INJECT_URL = new URL('inject.js',
@@ -67,6 +67,9 @@
       'adv-hint': 'Mode avancé : cliquez un élément (Maj+clic pour ajouter, lasso sur le vide pour une sélection multiple), glissez pour déplacer, poignée pour redimensionner, flèches pour ajuster, Suppr pour retirer.',
       'enter-blocked': 'Retour à la ligne verrouillé — mode texte seul.',
       'reset-done': 'Éditeur réinitialisé.',
+      'resume': 'Reprendre',
+      'resume-t': 'Brouillon non exporté du ',
+      'resume-x-t': 'Oublier ce brouillon local',
       'confirm-open': 'Des retouches non exportées seront perdues. Continuer ?',
       'confirm-revert': 'Abandonner vos retouches ?',
       'confirm-reset': 'Fermer le document ? Les retouches non exportées seront perdues.',
@@ -75,6 +78,8 @@
       'btn-insert': 'Insérer',
       'btn-lib-del': 'Retirer de la bibliothèque',
       'lib-empty': 'Bibliothèque vide : sélectionnez un élément du document (mode avancé), puis « Stocker la sélection ».',
+      'lib-builtin': 'Intégrés',
+      'lib-stored': 'Vos éléments',
       'stored': 'Élément stocké ✔',
       'inserted': 'Copie insérée ✔',
       'store-empty': 'Sélectionnez d\u2019abord un élément (mode avancé).',
@@ -148,6 +153,9 @@
       'adv-hint': 'Advanced mode: click an element (Shift+click to add, lasso on empty space for multiple selection), drag to move, handle to resize, arrow keys to adjust, Delete to remove.',
       'enter-blocked': 'Line break locked — text-only mode.',
       'reset-done': 'Editor reset.',
+      'resume': 'Resume',
+      'resume-t': 'Unexported draft from ',
+      'resume-x-t': 'Discard this local draft',
       'confirm-open': 'Unexported edits will be lost. Continue?',
       'confirm-revert': 'Discard your edits?',
       'confirm-reset': 'Close the document? Unexported edits will be lost.',
@@ -155,6 +163,8 @@
       'btn-store': 'Store selection',
       'btn-insert': 'Insert',
       'btn-lib-del': 'Remove from library',
+      'lib-builtin': 'Built-in',
+      'lib-stored': 'Your elements',
       'lib-empty': 'Empty library: select an element of the document (advanced mode), then "Store selection".',
       'stored': 'Element stored ✔',
       'inserted': 'Copy inserted ✔',
@@ -464,6 +474,7 @@
     el.viewer.hidden = true;
     el.empty.hidden = false;
     updatePanels();               /* plus de document : panneaux cachés */
+    updateResumeBar();           /* le brouillon local reste rouvrable */
     el.docname.textContent = '\u2014';
     setZoom(1, false);
     setStatus(t('ready'));
@@ -492,6 +503,7 @@
     state.savedHtml = out;       /* l'état exporté devient la référence d'annulation */
     state.dirty = false;
     el.saveDot.hidden = true;
+    autoSaveClear();             /* le fichier est sorti : plus besoin du brouillon */
     updateStatus();
     toast(t('exported'));
   }
@@ -603,31 +615,33 @@
   function updateLibCount() {
     el.libCount.textContent = state.elements.length ? String(state.elements.length) : '';
   }
-  function renderLib() {
-    var list = el.libList;
-    list.textContent = '';
-    if (!state.elements.length) {
-      var p = document.createElement('p');
-      p.className = 'ed-muted';
-      p.textContent = t('lib-empty');
-      list.appendChild(p);
-      return;
-    }
-    state.elements.forEach(function (it) {
-      var row = document.createElement('div');
-      row.className = 'ed-lib-item';
-      var nm = document.createElement('span');
-      nm.className = 'ed-lib-name';
-      nm.textContent = it.label || it.html.slice(0, 40);
-      nm.title = it.label || '';
-      var bIns = document.createElement('button');
-      bIns.className = 'ed-btn';
-      bIns.textContent = t('btn-insert');
-      bIns.addEventListener('click', function () {
-        if (!state.renderedHtml) { return; }
-        postToDoc({ kind: 'insert-element', html: it.html });
-        toast(t('inserted'));
-      });
+  /* blocs intégrés : disponibles même si la bibliothèque est vide.
+     HTML neutre et autonome (styles inline, aucune classe du document). */
+  var DEFAULT_ELEMENTS = [
+    { label: 'En-tête', html: '<div style="margin:0 0 18px"><h1 style="margin:0 0 6px;font-size:26px;line-height:1.2">Titre du document</h1><p style="margin:0;color:#555555;line-height:1.4">Sous-titre ou accroche</p></div>' },
+    { label: 'Paragraphe', html: '<p style="margin:0 0 12px;line-height:1.5">Nouveau paragraphe : double-cliquez pour éditer ce texte.</p>' },
+    { label: 'Carte', html: '<div style="border:1px solid #d0d4da;border-radius:10px;padding:16px;margin:0 0 14px;background:#ffffff"><h3 style="margin:0 0 8px;font-size:17px">Titre de la carte</h3><p style="margin:0;line-height:1.5">Texte de la carte.</p></div>' },
+    { label: 'Liste', html: '<ul style="margin:0 0 12px;padding-left:22px;line-height:1.6"><li>Premier point</li><li>Deuxième point</li><li>Troisième point</li></ul>' },
+    { label: 'Citation', html: '<blockquote style="margin:0 0 14px;padding:8px 16px;border-left:4px solid #8a929e;color:#444444;font-style:italic;line-height:1.5">Une citation marquante.</blockquote>' },
+    { label: 'Pied', html: '<footer style="margin-top:24px;padding-top:10px;border-top:1px solid #d0d4da;color:#666666;font-size:12px">Pied de document</footer>' }
+  ];
+  function libRow(it, removable) {
+    var row = document.createElement('div');
+    row.className = 'ed-lib-item';
+    var nm = document.createElement('span');
+    nm.className = 'ed-lib-name';
+    nm.textContent = it.label || it.html.slice(0, 40);
+    nm.title = it.label || '';
+    var bIns = document.createElement('button');
+    bIns.className = 'ed-btn';
+    bIns.textContent = t('btn-insert');
+    bIns.addEventListener('click', function () {
+      if (!state.renderedHtml) { return; }
+      postToDoc({ kind: 'insert-element', html: it.html });
+      toast(t('inserted'));
+    });
+    row.appendChild(nm); row.appendChild(bIns);
+    if (removable) {
       var bDel = document.createElement('button');
       bDel.className = 'ed-btn ed-lib-del';
       bDel.textContent = '\u00D7';
@@ -638,9 +652,30 @@
         renderLib();
         updateLibCount();
       });
-      row.appendChild(nm); row.appendChild(bIns); row.appendChild(bDel);
-      list.appendChild(row);
-    });
+      row.appendChild(bDel);
+    }
+    return row;
+  }
+  function renderLib() {
+    var list = el.libList;
+    list.textContent = '';
+    var secB = document.createElement('div');
+    secB.className = 'ed-lib-sec';
+    secB.textContent = t('lib-builtin');
+    list.appendChild(secB);
+    DEFAULT_ELEMENTS.forEach(function (it) { list.appendChild(libRow(it, false)); });
+    if (state.elements.length) {
+      var secS = document.createElement('div');
+      secS.className = 'ed-lib-sec';
+      secS.textContent = t('lib-stored');
+      list.appendChild(secS);
+      state.elements.forEach(function (it) { list.appendChild(libRow(it, true)); });
+    } else {
+      var p = document.createElement('p');
+      p.className = 'ed-muted';
+      p.textContent = t('lib-empty');
+      list.appendChild(p);
+    }
   }
 
   /* ---------- arbre structurel (panneau droit) ---------- */
@@ -800,6 +835,51 @@
     input.addEventListener('blur', commit);
   }
 
+  /* ---------- brouillon local (reprise après fermeture) ---------- */
+
+  /* sauvegarde automatique du document en cours d'édition : jamais envoyée,
+     juste posée dans le localStorage pour rouvrir l'écran d'accueil.
+     Effacée dès l'export (le fichier est sorti) ou sur demande explicite. */
+  var autoSaveTimer = 0;
+  function autoSaveClear() {
+    try { localStorage.removeItem('ed-autosave'); } catch (e) { /* silencieux */ }
+  }
+  function autoSaveNow() {
+    autoSaveTimer = 0;
+    var ld = frameLD();
+    if (!ld || !state.renderedHtml) { return; }
+    var out = ld.serialize();
+    if (!out) { return; }
+    store('ed-autosave', JSON.stringify({
+      n: state.nom || t('untitled'), h: out, t: Date.now()
+    }));
+  }
+  function autoSaveSoon() {
+    if (autoSaveTimer) { clearTimeout(autoSaveTimer); }
+    autoSaveTimer = setTimeout(autoSaveNow, 1200);
+  }
+  function readAutosave() {
+    var raw = readStore('ed-autosave');
+    if (!raw) { return null; }
+    try {
+      var o = JSON.parse(raw);
+      if (!o || !looksLikeHtml(o.h)) { autoSaveClear(); return null; }
+      return o;
+    } catch (e) { return null; }
+  }
+  function updateResumeBar() {
+    var o = readAutosave();
+    el.resumeWrap.hidden = !o;
+    if (!o) { return; }
+    var d = '';
+    try {
+      d = new Date(o.t || Date.now())
+        .toLocaleString(state.lang === 'en' ? 'en-US' : 'fr-FR');
+    } catch (e) { /* formatage indisponible */ }
+    el.btnResume.textContent = t('resume') + ' \u00AB ' + (o.n || t('untitled')) + ' \u00BB';
+    el.btnResume.title = t('resume-t') + d;
+  }
+
   /* ---------- langue / thème ---------- */
 
   function applyStatic() {
@@ -847,6 +927,8 @@
     el.btnStore = $('ed-btn-store');
     el.treeList = $('ed-tree-list');
     el.btnGroup = $('ed-btn-group'); el.btnUngroup = $('ed-btn-ungroup');
+    el.resumeWrap = $('ed-resume'); el.btnResume = $('ed-btn-resume');
+    el.btnResumeX = $('ed-btn-resume-x');
 
     $('ed-btn-revert').addEventListener('click', revert);
     $('ed-btn-reset').addEventListener('click', resetDoc);
@@ -863,6 +945,15 @@
     el.btnLang.addEventListener('click', function () { setLang(state.lang === 'fr' ? 'en' : 'fr'); });
     el.btnStore.addEventListener('click', function () {
       postToDoc({ kind: 'store-selection' });
+    });
+    el.btnResume.addEventListener('click', function () {
+      var o = readAutosave();
+      if (!o) { updateResumeBar(); return; }
+      openText(o.h, (o.n || 'document') + '.html');
+    });
+    el.btnResumeX.addEventListener('click', function () {
+      autoSaveClear();
+      updateResumeBar();
     });
     el.btnGroup.addEventListener('click', function () { postToDoc({ kind: 'group' }); });
     el.btnUngroup.addEventListener('click', function () { postToDoc({ kind: 'ungroup' }); });
@@ -934,7 +1025,7 @@
       var m = e.data;
       if (!m || m.source !== 'ed-inject') { return; }
       var d = m.data || {};
-      if (m.kind === 'input') { markDirty(); }
+      if (m.kind === 'input') { markDirty(); autoSaveSoon(); }
       else if (m.kind === 'drag-in') { dragShow(); }
       else if (m.kind === 'drag-out') { dragHide(); }
       else if (m.kind === 'file-drop' && m.file) { dragHide(); depositFile(m.file); }
@@ -974,6 +1065,7 @@
     loadElements();
     renderLib();
     updateLibCount();
+    updateResumeBar();
 
     setZoom(1, false);
   }
