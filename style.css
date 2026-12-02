@@ -138,6 +138,8 @@ body {
   position: absolute; top: 0; bottom: 0; width: 7px;
   cursor: col-resize; z-index: 12;
 }
+#ed-lib > .ed-panel-resize { right: 0; }
+#ed-tree > .ed-panel-resize { left: 0; }
 .ed-panel-resize:hover { background: rgba(0,0,145,.14); }
 body.ed-panel-resizing { user-select: none; cursor: col-resize; }
 .ed-open-strip {
