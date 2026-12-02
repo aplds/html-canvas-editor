@@ -469,6 +469,7 @@
     state.hist = CanvasXML.makeModel(state.nom, text);
     updateHeader();
     renderDoc(text);
+    renderLib();                  /* historique vierge : bibliothèque actualisée */
     toast(t('doc-opened'));
   }
 
@@ -486,6 +487,7 @@
     state.histView = model.current;
     updateHeader();
     renderDoc(model.body);
+    renderLib();                  /* les formes du fichier rejoignent la bibliothèque */
     toast(t('doc-opened'));
   }
 
