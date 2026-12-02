@@ -143,11 +143,22 @@ body.ed-dark #ed-ctxmenu .ed-ctx-item:hover { background: #2e3136; }
     radial-gradient(circle at 1px 1px, #dfe3e8 1px, transparent 0) 0 0/22px 22px,
     var(--bg);
 }
-#ed-frame {
-  width: 794px; min-height: 1124px;
+/* conteneur du zoom : largeur/hauteur posees par la page (taille du
+   cadre x zoom) pour dimensionner exactement la zone defilable.
+   transform:scale ne touche pas a la mise en page, contrairement a la
+   propriete zoom dont l'etendue de defilement etait mal recalculee
+   par le navigateur (bas de page coupe jusqu'a un reflow). */
+#ed-frame-wrap {
+  position: relative;
   /* centrage par marges auto : contrairement a justify-content:center,
      un debordement reste accessible au defilement (pas de coupure a gauche) */
   margin: 0 auto;
+  width: 794px; height: 1124px;
+}
+#ed-frame {
+  display: block;
+  width: 794px; min-height: 1124px;
+  transform-origin: top left;
   background: #fff; border: 0;
   box-shadow: 0 2px 14px rgba(0,0,0,.18);
 }

@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.9';
+  var VERSION = '1.10';
 
   /* résolu relativement au script (pas à la page) : fiable quel que soit le dossier */
   var INJECT_URL = new URL('inject.js',
@@ -515,7 +515,11 @@
   function setZoom(z, manual) {
     state.zoom = Math.min(1.5, Math.max(0.35, z));
     if (manual) { state.autoFit = false; }
-    el.frame.style.zoom = state.zoom;
+    /* transform (et non zoom) : le conteneur dimensionne la zone
+       defilable, le bas de la page n'est plus coupe apres chargement */
+    el.frame.style.transform = 'scale(' + state.zoom + ')';
+    el.wrap.style.width = Math.round(el.frame.offsetWidth * state.zoom) + 'px';
+    el.wrap.style.height = Math.round(el.frame.offsetHeight * state.zoom) + 'px';
     el.zoomLabel.textContent = Math.round(state.zoom * 100) + '%';
   }
   function fitZoom() {
@@ -778,7 +782,8 @@
 
   function init() {
     log('v' + VERSION, 'demarrage');
-    el.frame = $('ed-frame'); el.viewer = $('ed-viewer'); el.empty = $('ed-empty');
+    el.frame = $('ed-frame'); el.wrap = $('ed-frame-wrap');
+    el.viewer = $('ed-viewer'); el.empty = $('ed-empty');
     el.docname = $('ed-docname'); el.status = $('ed-status');
     el.saveDot = $('ed-save-dot'); el.zoomLabel = $('ed-zoom-label');
     el.btnAdv = $('ed-btn-adv'); el.btnDark = $('ed-btn-dark'); el.btnLang = $('ed-btn-lang');
