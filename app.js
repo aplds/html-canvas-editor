@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.16';
+  var VERSION = '1.17';
 
   /* résolu relativement au script (pas à la page) : fiable quel que soit le dossier */
   var INJECT_URL = new URL('inject.js',
@@ -30,7 +30,9 @@
       'btn-export-t': 'Télécharger le .html (Ctrl+S)',
       'btn-pdf': 'Exporter PDF',
       'btn-pdf-t': 'Exporter en PDF (Ctrl+P) : ouvre la boîte d\u2019impression, choisir « Enregistrer au format PDF ». Le format du fichier est respecté et les polices utilisées (même installées sur l\u2019ordinateur) sont embarquées dans le PDF.',
-      'btn-tab': 'Ouvrir',
+      'btn-tab': 'Ouvrir dans un onglet',
+      'btn-skill': 'Skill agents',
+      'btn-skill-t': 'Documentation pour les agents : produire et lire les fichiers de travail .xml (skill embarqu\u00e9 dans le d\u00e9p\u00f4t, ouvert sur GitHub)',
       'btn-tab-t': 'Ouvrir le rendu dans un onglet (impression : Ctrl+P, marges aucune, arrière-plans activés)',
       'btn-zoom-in-t': 'Agrandir (aussi Ctrl+molette sur le document)',
       'btn-zoom-out-t': 'Réduire (aussi Ctrl+molette sur le document)',
@@ -141,7 +143,9 @@
       'btn-export-t': 'Download the .html (Ctrl+S)',
       'btn-pdf': 'Export PDF',
       'btn-pdf-t': 'Export to PDF (Ctrl+P): opens the print dialog, choose "Save as PDF". The file format is respected and the fonts used (even those installed on the computer) are embedded in the PDF.',
-      'btn-tab': 'Open',
+      'btn-tab': 'Open in a tab',
+      'btn-skill': 'Agent skill',
+      'btn-skill-t': 'Documentation for agents: produce and read .xml working files (skill embedded in the repository, opened on GitHub)',
       'btn-tab-t': 'Open the rendering in a tab (printing: Ctrl+P, no margins, background graphics enabled)',
       'btn-zoom-in-t': 'Zoom in (or Ctrl+wheel over the document)',
       'btn-zoom-out-t': 'Zoom out (or Ctrl+wheel over the document)',
@@ -1211,7 +1215,7 @@
     el.docname = $('ed-docname'); el.status = $('ed-status');
     el.saveDot = $('ed-save-dot'); el.zoomLabel = $('ed-zoom-label');
     el.btnAdv = $('ed-btn-adv'); el.btnDark = $('ed-btn-dark'); el.btnLang = $('ed-btn-lang');
-    el.btnGuides = $('ed-btn-guides');
+    el.btnGuides = $('ed-btn-guides'); el.btnSkill = $('ed-btn-skill');
     el.lib = $('ed-lib'); el.tree = $('ed-tree');
     el.libList = $('ed-lib-list'); el.libCount = $('ed-lib-count');
     el.btnStore = $('ed-btn-store');
@@ -1239,6 +1243,11 @@
         store('ed-guides', state.guides ? '1' : '0');
         applyGuidesButton();
         postToDoc({ kind: 'guides', on: state.guides });
+      });
+    }
+    if (el.btnSkill) {
+      el.btnSkill.addEventListener('click', function () {
+        window.open('https://github.com/aplds/html-canvas-editor/blob/main/SKILL.md', '_blank');
       });
     }
     el.btnAdv.addEventListener('click', toggleAdvanced);

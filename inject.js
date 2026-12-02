@@ -128,7 +128,7 @@
     return { w: dims[0], h: dims[1] };
   }
 
-  function pageFormat() {
+  function pageFormat(noFallback) {
     var i, j;
     for (i = 0; i < document.styleSheets.length; i++) {
       var rules = null;
@@ -162,6 +162,7 @@
         return { w: w, h: h };
       }
     }
+    if (noFallback) { return null; }
     var bw = document.documentElement.scrollWidth || document.body.scrollWidth;
     var bh = document.body.scrollHeight;
     if (bw > 200 && bh > 200) { return { w: bw, h: bh }; }
@@ -207,8 +208,8 @@
   function applyGuides(on) {
     if (guidesEl && guidesEl.parentNode) { guidesEl.parentNode.removeChild(guidesEl); }
     guidesEl = null;
-    var f = pageFormat();
-    if (!on || pageBlocks() >= 2 || !f || !(f.h > 200)) { return; }
+    var f = pageFormat(true) || { w: 794, h: 1123 };
+    if (!on || pageBlocks() >= 2 || !(f.h > 200)) { return; }
     var el = document.createElement('div');
     el.setAttribute('data-ed-injected', '1');
     el.setAttribute('data-ed-guides', '1');
@@ -1276,6 +1277,10 @@
       if (!hadClass[idx] && el.getAttribute('class') === '') { el.removeAttribute('class'); }
     });
     clone.querySelectorAll('[data-ed-injected]').forEach(function (el) { el.remove(); });
+    clone.querySelectorAll('.ed-transparent-bg').forEach(function (el) {
+      el.classList.remove('ed-transparent-bg');
+      if (el.getAttribute('class') === '') { el.removeAttribute('class'); }
+    });
     var body = clone.querySelector('body');
     if (body) {
       body.classList.remove('ed-editing');
@@ -1355,12 +1360,35 @@
       remark: mark
     } };
 
-  /* documents à pages empilées : fond du document transparent, en session */
+  /* documents à pages empilées : fonds transparents en session, pour
+     laisser voir le fond du site entre les pages, comme sur les côtés.
+     html et body d'abord, mais aussi les conteneurs intermédiaires qui
+     peignent un fond : sinon l'espace entre les pages reste blanc. */
   if (pageBlocks() >= 2) {
     var trStyle = document.createElement('style');
     trStyle.setAttribute('data-ed-injected', '1');
-    trStyle.textContent = 'html, body { background: transparent !important; }';
+    trStyle.textContent =
+      'html, body { background: transparent !important; }' +
+      '.ed-transparent-bg { background: transparent !important; background-image: none !important; }';
     (document.head || document.documentElement).appendChild(trStyle);
+    var plc = document.querySelectorAll(
+      '[class*="page" i],[class*="slide" i],[class*="canvas" i],[class*="sheet" i],' +
+      '[id*="page" i],[id*="slide" i],[id*="canvas" i]');
+    for (var pi = 0; pi < plc.length; pi++) {
+      var pst;
+      try { pst = getComputedStyle(plc[pi]); } catch (e) { continue; }
+      if (!(parseFloat(pst.width) > 200 && parseFloat(pst.height) > 200)) { continue; }
+      var anc = plc[pi].parentElement;
+      while (anc && anc !== document.documentElement) {
+        var ast;
+        try { ast = getComputedStyle(anc); } catch (e) { break; }
+        if ((ast.backgroundColor && ast.backgroundColor !== 'rgba(0, 0, 0, 0)' && ast.backgroundColor !== 'transparent') ||
+            (ast.backgroundImage && ast.backgroundImage !== 'none')) {
+          anc.classList.add('ed-transparent-bg');
+        }
+        anc = anc.parentElement;
+      }
+    }
   }
 
   mark();

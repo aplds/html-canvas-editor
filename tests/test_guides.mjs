@@ -40,12 +40,30 @@ const GUIDE = '[data-ed-guides]';
   assert.equal(w.LD.paged(), true, 'document détecté comme empilé');
 }
 
-/* 3. sans format déclaré : rien à tracer */
+/* 3. sans format déclaré : repli A4 (m\u00eame hypoth\u00e8se que le cadre) */
 {
   const dom = charge('<!doctype html><html><body><p>Sans @page</p></body></html>');
   const w = dom.window;
   w.LD.guides(true);
-  assert.equal(w.document.querySelector(GUIDE), null, 'pas de calque sans format de page');
+  const g = w.document.querySelector(GUIDE);
+  assert.ok(g, 'calque pos\u00e9 malgr\u00e9 l absence de format d\u00e9clar\u00e9');
+  assert.ok(g.style.background.indexOf('1121px') > -1, 'repli A4 : coupe \u00e0 1123 px');
 }
 
-console.log('test_guides : 3 groupes OK');
+/* 4. conteneur intermédiaire peint : neutralisé en session, jamais exporté */
+{
+  const dom = charge('<!doctype html><html><head><style>@page{size:A4;margin:0}</style></head>' +
+    '<body><div class="feuilles" style="background:#fff">' +
+    '<div class="page" style="width:794px;height:1123px">Un</div>' +
+    '<div class="page" style="width:794px;height:1123px">Deux</div>' +
+    '</div></body></html>');
+  const w = dom.window, doc = w.document, LD = w.LD;
+  assert.equal(LD.paged(), true, 'document empilé détecté');
+  const wrap = doc.querySelector('.feuilles');
+  assert.ok(wrap.classList.contains('ed-transparent-bg'), 'conteneur neutralisé');
+  const s = LD.serialize();
+  assert.ok(s.indexOf('ed-transparent-bg') === -1, 'classe de session absente de l export');
+  assert.ok(s.indexOf('class="feuilles"') > -1, 'classe d origine conservée');
+}
+
+console.log('test_guides : 4 groupes OK');
