@@ -1,4 +1,4 @@
-/* app.js — Canvas - Editeur HTML (autonome).
+/* app.js — Canvas Studio (autonome).
    Ouvre un fichier HTML autonome (y compris les exports Canvas Vibe),
    permet d'en retoucher le texte dans le rendu (mode texte seul), propose
    un mode avancé optionnel (sélection, groupes, géométrie), une
@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.15';
+  var VERSION = '1.16';
 
   /* résolu relativement au script (pas à la page) : fiable quel que soit le dossier */
   var INJECT_URL = new URL('inject.js',
@@ -21,7 +21,7 @@
 
   var I18N = {
     fr: {
-      'btn-open': 'Ouvrir un HTML',
+      'btn-open': 'Ouvrir un document',
       'btn-revert': 'Annuler',
       'btn-revert-t': 'Abandonner toutes les retouches. Ctrl+Z annule aussi la dernière action structurelle (suppression, insertion, déplacement, groupe) ; dans une zone de texte, Ctrl+Z annule mot à mot.',
       'btn-reset': 'Réinitialiser',
@@ -40,11 +40,13 @@
       'btn-dark-t': 'Basculer le mode sombre',
       'btn-lang-t': 'Changer la langue de l\u2019interface (FR/EN)',
       'save-dot-t': 'Retouches non exportées',
-      'empty-1': 'Ouvrez (ou glissez-déposez) un fichier .html autonome : document mis en page, gabarit, ou fichier HTML issu d\u2019un Canvas Vibe.',
+      'btn-guides': 'Repères A4',
+      'btn-guides-t': 'Repères de pages en aperçu : utiles aux documents au fil continu, sans objet quand les pages sont déjà séparées',
+      'empty-1': 'Ouvrez (ou glissez-déposez) un fichier de travail .xml ou un document .html autonome : mise en page, gabarit ou fichier issu d\u2019un Canvas Vibe.',
       'empty-2': 'Vous retouchez les mots directement dans le rendu ; la structure, la mise en page et la charte restent verrouillées.',
       'btn-demo': 'Essayer avec l\u2019exemple',
       'empty-muted': 'Le format du fichier est respecté : A4 portrait ou paysage, 16:9, dimensions libres. Rien ne quitte votre navigateur.',
-      'dropzone': 'Déposer le fichier HTML ici',
+      'dropzone': 'Déposer le document ici',
       'ready': 'Prêt.',
       'zone-s': ' zone éditable',
       'zones-p': ' zones éditables',
@@ -53,7 +55,7 @@
       'advanced': 'mode avancé',
       'untitled': 'Sans titre',
       'doc-opened': 'Document ouvert ✔',
-      'not-html': 'Ce fichier n\u2019est pas un document HTML autonome.',
+      'not-html': 'Fichier non reconnu : fichier de travail .xml ou document .html autonome attendu.',
       'too-big': 'Fichier trop volumineux (max 4 Mo).',
       'demo-missing': 'Exemple introuvable.',
       'reverted': 'Retouches annulées.',
@@ -130,7 +132,7 @@
       'tree-nomatch': 'Aucun élément ne correspond au filtre.'
     },
     en: {
-      'btn-open': 'Open an HTML file',
+      'btn-open': 'Open a document',
       'btn-revert': 'Revert',
       'btn-revert-t': 'Discard all edits. Ctrl+Z also undoes the last structural action (delete, insert, move, group); inside a text zone, Ctrl+Z undoes word by word.',
       'btn-reset': 'Reset',
@@ -149,11 +151,13 @@
       'btn-dark-t': 'Toggle dark mode',
       'btn-lang-t': 'Change the interface language (FR/EN)',
       'save-dot-t': 'Unexported edits',
-      'empty-1': 'Open (or drag & drop) a standalone .html file: a laid-out document, a template, or an HTML file from a Vibe Canvas.',
+      'btn-guides': 'A4 guides',
+      'btn-guides-t': 'Page guides in preview: useful for continuous documents, not applicable when pages are already separated',
+      'empty-1': 'Open (or drag & drop) a .xml working file or a standalone .html document: a laid-out document, a template, or an HTML file from a Vibe Canvas.',
       'empty-2': 'You edit words directly in the rendering; the structure, layout and design stay locked.',
       'btn-demo': 'Try the sample',
       'empty-muted': 'The file format is respected: A4 portrait or landscape, 16:9, custom sizes. Nothing leaves your browser.',
-      'dropzone': 'Drop the HTML file here',
+      'dropzone': 'Drop the document here',
       'ready': 'Ready.',
       'zone-s': ' editable zone',
       'zones-p': ' editable zones',
@@ -162,7 +166,7 @@
       'advanced': 'advanced mode',
       'untitled': 'Untitled',
       'doc-opened': 'Document opened ✔',
-      'not-html': 'This file is not a standalone HTML document.',
+      'not-html': 'Unrecognized file: a .xml working file or a standalone .html document is expected.',
       'too-big': 'File too large (max 4 MB).',
       'demo-missing': 'Sample not found.',
       'reverted': 'Edits reverted.',
@@ -300,6 +304,7 @@
     dark: false,
     elements: [],                 /* bibliothèque : [{ id, label, html }] */
     treeFilter: '',              /* filtre texte du panneau Structure */
+    guides: true,                /* repères A4 en aperçu (documents continus) */
     hist: null,                  /* mod\u00E8le CanvasXML : versions, branches, assets */
     histView: '',                /* branche affich\u00E9e dans la modale Historique */
     renderedHtml: '',
@@ -368,6 +373,7 @@
           el.saveDot.hidden = true;
           if (state.advanced) { postAdvanced(true); }   /* réactive après rechargement */
           sendInjectI18n();       /* menu contextuel et noms amicaux suivent la langue */
+          postToDoc({ kind: 'guides', on: state.guides });   /* repères A4 en aperçu */
           adaptFormat();         /* le format du fichier s'applique ici */
           updateStatus();
         }).catch(function () { toast(t('inject-missing'), 'err'); });
@@ -397,6 +403,12 @@
     try { el.frame.contentWindow.postMessage(msg, '*'); } catch (e) { /* silencieux */ }
   }
   function postAdvanced(on) { postToDoc({ kind: 'set-advanced', on: !!on }); }
+  function applyGuidesButton() {
+    if (el.btnGuides) {
+      el.btnGuides.classList.toggle('is-on', state.guides);
+      el.btnGuides.setAttribute('aria-pressed', state.guides ? 'true' : 'false');
+    }
+  }
 
   /* les panneaux d'outils (éléments, structure) sont réservés au mode avancé */
   function updatePanels() {
@@ -1199,6 +1211,7 @@
     el.docname = $('ed-docname'); el.status = $('ed-status');
     el.saveDot = $('ed-save-dot'); el.zoomLabel = $('ed-zoom-label');
     el.btnAdv = $('ed-btn-adv'); el.btnDark = $('ed-btn-dark'); el.btnLang = $('ed-btn-lang');
+    el.btnGuides = $('ed-btn-guides');
     el.lib = $('ed-lib'); el.tree = $('ed-tree');
     el.libList = $('ed-lib-list'); el.libCount = $('ed-lib-count');
     el.btnStore = $('ed-btn-store');
@@ -1220,6 +1233,14 @@
     $('ed-zoom-in').addEventListener('click', function () { setZoom(state.zoom + 0.1, true); });
     $('ed-zoom-out').addEventListener('click', function () { setZoom(state.zoom - 0.1, true); });
     $('ed-zoom-fit').addEventListener('click', function () { state.autoFit = true; fitZoom(); });
+    if (el.btnGuides) {
+      el.btnGuides.addEventListener('click', function () {
+        state.guides = !state.guides;
+        store('ed-guides', state.guides ? '1' : '0');
+        applyGuidesButton();
+        postToDoc({ kind: 'guides', on: state.guides });
+      });
+    }
     el.btnAdv.addEventListener('click', toggleAdvanced);
     el.btnDark.addEventListener('click', function () { setTheme(!state.dark); });
     el.btnLang.addEventListener('click', function () { setLang(state.lang === 'fr' ? 'en' : 'fr'); });
@@ -1344,6 +1365,8 @@
     });
 
     /* préférences locales : langue, puis thème (système par défaut) */
+    state.guides = readStore('ed-guides') !== '0';
+    applyGuidesButton();
     setLang(readStore('ed-lang') || 'fr');
     var dk = readStore('ed-dark');
     var sysDark = window.matchMedia &&

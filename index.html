@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Canvas - Editeur HTML</title>
+<title>Canvas Studio</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=1.15">
+<link rel="stylesheet" href="style.css?v=1.16">
 </head>
 <body>
 
@@ -13,7 +13,7 @@
   <div id="ed-title">
     <span id="ed-logo">&lt;/&gt;</span>
     <div id="ed-headtext">
-      <strong>Canvas - Editeur HTML</strong>
+      <strong>Canvas Studio</strong>
       <span id="ed-docname">&mdash;</span>
     </div>
     <span id="ed-save-dot" hidden data-i18n-title="save-dot-t" title="Retouches non export&eacute;es">&bull;</span>
@@ -33,6 +33,7 @@
     <span id="ed-zoom-label">100%</span>
     <button class="ed-btn ed-zoom" id="ed-zoom-in" data-i18n-title="btn-zoom-in-t" title="Agrandir">+</button>
     <button class="ed-btn ed-zoom" id="ed-zoom-fit" data-i18n-title="btn-zoom-fit-t" title="Ajuster le zoom &agrave; la largeur de la fen&ecirc;tre">&harr;</button>
+    <button class="ed-btn ed-zoom" id="ed-btn-guides" aria-pressed="false" data-i18n-title="btn-guides-t" title="Rep&egrave;res de pages en aper&ccedil;u : utiles aux documents au fil continu, sans objet quand les pages sont d&eacute;j&agrave; s&eacute;par&eacute;es">&#9638;</button>
     <span class="ed-sep"></span>
     <button class="ed-btn" id="ed-btn-hist" data-i18n="btn-hist" data-i18n-title="btn-hist-t" title="Versions et branches du document">Historique</button>
     <span class="ed-sep"></span>
@@ -51,9 +52,9 @@
   </aside>
   <div id="ed-empty">
     <div>
-      <h2>Canvas - Editeur HTML</h2>
-      <p data-i18n="empty-1">Ouvrez (ou glissez-d&eacute;posez) un fichier <code>.html</code> autonome&nbsp;:
-         document mis en page, gabarit, ou fichier HTML issu d'un Canvas Vibe.</p>
+      <h2>Canvas Studio</h2>
+      <p data-i18n="empty-1">Ouvrez (ou glissez-d&eacute;posez) un fichier de travail <code>.xml</code> ou un
+         document <code>.html</code> autonome&nbsp;: mise en page, gabarit ou fichier issu d'un Canvas Vibe.</p>
       <p data-i18n="empty-2">Vous retouchez les mots directement dans le rendu&nbsp;; la structure,
          la mise en page et la charte restent verrouill&eacute;es.</p>
       <p><button class="ed-btn ed-primary" id="ed-btn-demo" data-i18n="btn-demo">Essayer avec l'exemple</button></p>
@@ -89,11 +90,11 @@
       <div id="ed-hist-versions"></div>
     </div>
   </div>
-  <div id="ed-dropzone"><div data-i18n="dropzone">D&eacute;poser le fichier HTML ici</div></div>
+  <div id="ed-dropzone"><div data-i18n="dropzone">D&eacute;poser le document ici</div></div>
 <div id="ed-toasts"></div>
 <footer id="ed-status-bar"><span id="ed-status">Pr&ecirc;t.</span></footer>
 
-<script src="xml.js?v=1.15"></script>
-<script src="app.js?v=1.15"></script>
+<script src="xml.js?v=1.16"></script>
+<script src="app.js?v=1.16"></script>
 </body>
 </html>

@@ -195,7 +195,31 @@
       document.documentElement.scrollHeight || 0,
       document.body ? document.body.scrollHeight : 0);
   }
-  function notifyHeight() { notify('doc-height', { h: docHeight() }); }
+  function notifyHeight() {
+    if (guidesEl) { guidesEl.style.height = Math.round(docHeight()) + 'px'; }
+    notify('doc-height', { h: docHeight() });
+  }
+
+  /* repères A4 (documents au fil continu) : lignes de coupe en session,
+     jamais exportées. Sans objet pour les documents à pages empilées,
+     dont l'espacement montre déjà la division entre les pages. */
+  var guidesEl = null;
+  function applyGuides(on) {
+    if (guidesEl && guidesEl.parentNode) { guidesEl.parentNode.removeChild(guidesEl); }
+    guidesEl = null;
+    var f = pageFormat();
+    if (!on || pageBlocks() >= 2 || !f || !(f.h > 200)) { return; }
+    var el = document.createElement('div');
+    el.setAttribute('data-ed-injected', '1');
+    el.setAttribute('data-ed-guides', '1');
+    el.style.cssText =
+      'position:absolute;top:0;left:0;right:0;pointer-events:none;z-index:2147483646;' +
+      'height:' + Math.round(docHeight()) + 'px;' +
+      'background:repeating-linear-gradient(to bottom,transparent 0,transparent ' +
+      (f.h - 2) + 'px,rgba(22,22,22,.38) ' + (f.h - 2) + 'px,rgba(22,22,22,.38) ' + f.h + 'px)';
+    (document.documentElement || document.body).appendChild(el);
+    guidesEl = el;
+  }
 
   /* ---------- communication parent ---------- */
 
@@ -1104,6 +1128,7 @@
     else if (m.kind === 'tree-request') { treeChanged(); }
     else if (m.kind === 'expand-all') { expandAllTree(); }
     else if (m.kind === 'fold-all') { foldAllTree(); }
+    else if (m.kind === 'guides') { applyGuides(!!m.on); }
   });
 
   /* ---------- événements ---------- */
@@ -1284,6 +1309,7 @@
     isDirty: isDirty, edited: edited,
     pageFormat: pageFormat, parsePageSize: parsePageSize,
     paged: function () { return pageBlocks() >= 2; },
+    guides: applyGuides,
     zoneCount: function () { return zones.length; },
     advanced: {
       setEnabled: setAdvanced,

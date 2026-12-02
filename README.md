@@ -1,4 +1,4 @@
-# Canvas - Editeur HTML
+# Canvas Studio
 
 Éditeur web **standalone** de fichiers HTML : ouvrir un fichier, corriger ou
 adapter ses textes, exporter le résultat. Conçu pour les documents produits
@@ -9,8 +9,9 @@ quel fichier HTML.
 
 Ouvrir <https://aplds.github.io/html-canvas-editor/>, puis :
 
-1. **Ouvrir un HTML** (ou glisser-déposer le fichier n'importe où, y
-   compris sur le document affiché, ou « Essayer avec l'exemple ») : le
+1. **Ouvrir un document** (ou glisser-déposer le fichier n'importe où, y
+   compris sur le document affiché, ou « Essayer avec l'exemple ») : fichier
+   de travail `.xml` ou document `.html` autonome ; le
    document est rendu dans un cadre dimensionné selon le
    format déclaré par le fichier (règle `@page`, conteneur `.page` /
    `.slide` à taille fixe, taille du document ; repli A4 portrait). Le
@@ -101,6 +102,10 @@ Visible uniquement en mode avancé.
   fenêtre) ; dans les documents à pages empilées, le fond du site
   apparaît entre les pages au lieu du fond du document (neutralisation
   de session uniquement, jamais exportée).
+- **Repères A4** : pour les documents au fil continu (sans blocs de
+  pages), des lignes de coupe indiquent en aperçu où l'impression
+  coupera les pages ; désactivables dans la barre d'outils, jamais
+  exportées, sans objet pour les documents déjà empilés.
 - **Rendu fidèle** : éditer ne change pas la mise en page. Les zones
   utilisent l'édition riche du navigateur (jamais "plaintext-only" :
   Chrome y force `white-space: pre-wrap`, ce qui rend visibles les

@@ -1,6 +1,6 @@
 # Format de fichier « canvas document » (.xml)
 
-Référence du format utilisé par l'outil Canvas Editor pour ses fichiers
+Référence du format utilisé par l'outil Canvas Studio pour ses fichiers
 de travail. Version du format : 1. Le format est **générique et neutre**.
 Ce document s'adresse aux humains comme aux agents ; le mode d'emploi
 agent (skill) se trouve dans SKILL.md à la racine du dépôt.

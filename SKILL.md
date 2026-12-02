@@ -3,7 +3,7 @@
 ## À quoi ça sert
 
 Ce skill explique à un agent comment **produire, modifier et interpréter**
-les fichiers de travail de l'outil [Canvas Editor](https://aplds.github.io/html-canvas-editor/)
+les fichiers de travail de l'outil [Canvas Studio](https://aplds.github.io/html-canvas-editor/)
 (dépôt : [aplds/html-canvas-editor](https://github.com/aplds/html-canvas-editor)).
 L'outil est un éditeur de documents HTML dans le navigateur : retouche de
 texte dans le rendu, mode avancé (sélection, géométrie, groupes), export
