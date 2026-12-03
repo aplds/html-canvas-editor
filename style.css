@@ -72,9 +72,9 @@ body {
   flex: 1; min-width: 0; display: flex; align-items: flex-start;
   padding: 16px;
 }
-/* l'attribut hidden doit gagner sur display:flex */
-#ed-empty[hidden], #ed-viewer[hidden],
-#ed-lib[hidden], #ed-tree[hidden] { display: none; }
+/* l'attribut hidden doit gagner sur display:flex / inline-flex,
+   quel que soit l element : une regle display auteur l ecrase sinon */
+[hidden] { display: none !important; }
 #ed-empty { align-items: center; justify-content: center; text-align: center; color: var(--muted); }
 
 /* ---- panneaux latéraux (éléments / structure) ---- */
