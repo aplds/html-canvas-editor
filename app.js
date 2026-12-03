@@ -14,7 +14,8 @@
 
   /* résolu relativement au script (pas à la page) : fiable quel que soit le dossier */
   var INJECT_URL = new URL('inject.js',
-    (document.currentScript && document.currentScript.src) || location.href).href;
+    (document.currentScript && document.currentScript.src) || location.href).href +
+    '?v=' + VERSION;   /* même cache-busting que index.html : jamais d'inject.js périmé */
   var MENTION = 'Document à vocation informationnelle';
 
   /* ---------- interface bilingue ---------- */
