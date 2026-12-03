@@ -31,8 +31,9 @@ Un fichier canvas est un document XML UTF-8 dont l'élément racine est
   personnalisé est conservé tel quel. Section CDATA recommandée.
 - updated : horodatage ISO 8601, posé à chaque sérialisation.
 - palette (facultatif) : enfants « color » au format #rrggbb, proposés par les
-  sélecteurs de couleurs de l'outil (panneau Propriétés). Sans palette, l'outil
-  propose une sélection neutre ; la palette en vigueur est réécrite à chaque
+  sélecteurs de couleurs de l'outil (panneau Propriétés) et par la barre de
+  sélection (couleurs de surbrillance). Sans palette, l'outil propose une
+  sélection neutre ; la palette en vigueur est réécrite à chaque
   enregistrement.
 
 ## calques (attributs dans le corps)

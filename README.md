@@ -118,6 +118,14 @@ Visible uniquement en mode avancé.
   IA qui ouvre le fichier sait où charger les instructions du format,
   sans manipulation complémentaire. Un prompt personnalisé posé dans le
   fichier est conservé tel quel.
+- **Barre de sélection** : sélectionner du texte dans une zone éditable
+  (mode texte) fait apparaître une petite barre au-dessus de la sélection :
+  gras, italique, souligné, barré, et surbrillance aux couleurs de la
+  palette du document (meta/palette ; sélection neutre sinon). Sur un texte
+  déjà surligné, la même couleur le retire, une autre le recolore ; un bouton
+  dédié retire la surbrillance. La mise en forme persiste dans le fichier
+  exporté, Ctrl+B/I/U suivent le même chemin, Échap masque la barre ; en
+  mode avancé (géométrie), la barre n'apparaît pas.
 - **Calques** (panneau droit) : les éléments posés et les filigranes
   `svg.forme-agro` sont listés — masquer/afficher (un calque masqué
   n'imprime pas mais reste dans le fichier), sélectionner (clic),

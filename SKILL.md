@@ -38,8 +38,8 @@ Quatre zones :
 
 - « meta » : nom du document (affiché par l'outil), format de page indicatif,
   palette facultative (enfants « color » #rrggbb : les sélecteurs de couleurs
-  de l'outil — panneau Propriétés — proposent ces teintes ; sans palette,
-  l'outil en propose une neutre), champ « prompt » :
+  de l'outil — panneau Propriétés — et la barre de sélection (surbrillance)
+  proposent ces teintes ; sans palette, l'outil en propose une neutre), champ « prompt » :
   instruction d'auto-chargement à l'attention d'un agent qui ouvrirait le
   fichier ; à poser à la génération pour renvoyer l'agent vers le présent
   skill (texte exact : règle « Prompt d'auto-chargement » ci-dessous) ;

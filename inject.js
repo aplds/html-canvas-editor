@@ -20,6 +20,7 @@
 
   var zones = [];
   var originals = [];
+  var originalsHtml = [];   /* une retouche de mise en forme seule (gras, surbrillance...) doit rendre le document sale, meme sans changement de texte */
   var hadClass = [];      /* par zone : présence d'un attribut class à l'origine */
   var bodyHadClass = false;
   var skeleton = '';
@@ -39,6 +40,7 @@
   function mark() {
     zones = [];
     originals = [];
+    originalsHtml = [];
     hadClass = [];
     document.querySelectorAll('[data-ed-idx]').forEach(function (el) {
       el.removeAttribute('data-ed-idx');
@@ -63,6 +65,7 @@
       el.classList.add('ed-zone');
       zones.push(el);
       originals.push(el.textContent);
+      originalsHtml.push(el.innerHTML);
     }
     /* les zones verrouillées restent non éditables après un re-marquage */
     zones.forEach(function (z) { if (lockedSet.has(z)) { z.setAttribute('contenteditable', 'false'); } });
@@ -1241,7 +1244,7 @@
 
   function setAdvanced(on) {
     advOn = !!on;
-    if (advOn) { advEnsureStyle(); }
+    if (advOn) { hideSelBar(); advEnsureStyle(); }
     document.body.classList.toggle('ed-advanced', advOn);
     zones.forEach(function (z) { z.setAttribute('contenteditable', zoneMode()); });
     lockedSet.forEach(function (lz) {
@@ -1282,6 +1285,11 @@
     linkEdit: 'Modifier l\u2019adresse du lien', linkOpen: 'Ouvrir le lien dans un onglet',
     linkUnwrap: 'Retirer le lien (conserver le texte)',
     linkPrompt: 'Adresse du lien (laisser vide pour la retirer)' };
+  /* barre de selection : libelles + palette de surbrillance (remplacee par la
+     palette du document des que le parent l'envoie) */
+  var selLabels = { bold: 'Gras', italic: 'Italique', underline: 'Soulign\u00e9',
+    strike: 'Barr\u00e9', highlight: 'Surbrillance', hlOff: 'Retirer la surbrillance' };
+  var selPalette = ['#282929', '#595959', '#a6a6a6', '#d9d9d9', '#ffffff', '#1a5c8a', '#3fb498', '#b03a2e'];
   var ctxMenu = null;
   function closeCtx() {
     if (ctxMenu && ctxMenu.isConnected) { ctxMenu.remove(); }
@@ -1771,6 +1779,13 @@
          'linkEdit', 'linkOpen', 'linkUnwrap', 'linkPrompt'].forEach(function (k) {
           if (m.labels[k]) { ctxLabels[k] = m.labels[k]; }
         });
+        ['selBold', 'selItalic', 'selUnderline', 'selStrike', 'selHighlight', 'selHlOff']
+          .forEach(function (k) {
+            var kk = { selBold: 'bold', selItalic: 'italic', selUnderline: 'underline',
+              selStrike: 'strike', selHighlight: 'highlight', selHlOff: 'hlOff' }[k];
+            if (m.labels[k]) { selLabels[kk] = m.labels[k]; }
+          });
+        applySelBarLabels();
       }
       if (m.names) {
         NAMES = {};
@@ -1785,6 +1800,16 @@
     else if (m.kind === 'store-selection') {
       var p = primarySel();
       notify('element-snapshot', { html: p ? snapshotEl(p) : null, label: p ? friendlyLabel(p) : '' });
+    }
+    else if (m.kind === 'set-palette') {
+      /* palette de surbrillance de la barre de s\u00e9lection : celle du
+         document si le fichier en fournit une, sinon la s\u00e9lection neutre */
+      if (m.colors && m.colors.length) {
+        selPalette = m.colors.filter(function (c) {
+          return typeof c === 'string' && /^#[0-9a-f]{3,8}$/i.test(c);
+        });
+        rebuildSelBarColors();
+      }
     }
     else if (m.kind === 'insert-element') { insertElementHtml(m.html); }
     else if (m.kind === 'order') { advOrder(primarySel(), !!m.front); }
@@ -1819,6 +1844,7 @@
       closeCtx();
       return;
     }
+    if (e.key === 'Escape') { hideSelBar(); }
     if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S')) {
       e.preventDefault();
       notify('ctrl-s');       /* l'éditeur exporte le fichier */
@@ -1961,7 +1987,10 @@
     /* Ctrl+Z / Ctrl+Y / Ctrl+Maj+Z : annulation et rétablissement natifs,
        laissés au navigateur (mot à mot dans la zone). */
     if ((e.ctrlKey || e.metaKey) && /^[biu]$/i.test(e.key)) {
-      e.preventDefault(); /* jamais de mise en forme maison (mode riche) */
+      /* la mise en forme passe par le même chemin que la barre de sélection
+         (notify input inclus), jamais le comportement brut du navigateur */
+      e.preventDefault();
+      applySelCmd({ b: 'bold', i: 'italic', u: 'underline' }[e.key.toLowerCase()]);
     }
   }
 
@@ -2013,6 +2042,234 @@
     if (zone) { notify('input'); }
   }
 
+  /* ---------- barre de sélection : mise en forme du texte ---------- */
+
+  /* Apparaît au-dessus d'une sélection dans une zone éditable (mode texte) :
+     gras, italique, souligné, barré, surbrillance (palette du document en
+     priorité, sinon sélection neutre). Élément d'interface data-ed-injected :
+     jamais exporté ; seule la mise en forme posée part dans le fichier. */
+  var selBar = null;
+  var selBtns = [];
+  var selBarTickTimer = 0;
+
+  var SEL_CMDS = { bold: 'bold', italic: 'italic', underline: 'underline', strike: 'strikeThrough' };
+
+  function zoneOfSelection(sel) {
+    if (advOn) { return null; }          /* le mode avancé garde la main sur le pointeur */
+    if (!sel || sel.rangeCount === 0 || sel.isCollapsed) { return null; }
+    var a = sel.anchorNode, f = sel.focusNode;
+    if (!a || !f) { return null; }
+    var ae = a.nodeType === 1 ? a : a.parentElement;
+    var fe = f.nodeType === 1 ? f : f.parentElement;
+    if (!ae || !fe || !ae.closest || !fe.closest) { return null; }
+    var za = ae.closest('.ed-zone');
+    if (!za || za !== fe.closest('.ed-zone')) { return null; }
+    if (za.getAttribute('contenteditable') !== 'true') { return null; }
+    return za;
+  }
+
+  function ensureSelBar() {
+    if (selBar && selBar.isConnected) { return selBar; }
+    selBar = document.createElement('div');
+    selBar.setAttribute('data-ed-injected', '1');
+    selBar.className = 'ed-selbar';
+    selBar.setAttribute('role', 'toolbar');
+    selBar.style.display = 'none';
+    document.body.appendChild(selBar);
+    rebuildSelBarColors();
+    return selBar;
+  }
+
+  /* les boutons sont reconstruits à la création et quand la palette change */
+  function rebuildSelBarColors() {
+    if (!selBar) { return; }
+    selBtns = [];
+    selBar.textContent = '';
+    [['bold', 'B'], ['italic', 'I'], ['underline', 'U'], ['strike', 'S']].forEach(function (b) {
+      addSelBtn(b[0], b[1]);
+    });
+    var sep = document.createElement('span');
+    sep.className = 'ed-selbar-sep';
+    selBar.appendChild(sep);
+    selPalette.forEach(function (c) { addSelBtn('hl', '', c); });
+    addSelBtn('hl-off', '');
+    applySelBarLabels();
+  }
+
+  function addSelBtn(kind, glyph, value) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = kind === 'hl' ? 'ed-hl' : (kind === 'hl-off' ? 'ed-hl-off' : 'ed-fmt');
+    if (glyph) { b.textContent = glyph; }
+    if (kind === 'bold') { b.style.fontWeight = 'bold'; }
+    if (kind === 'italic') { b.style.fontStyle = 'italic'; }
+    if (kind === 'underline') { b.style.textDecoration = 'underline'; }
+    if (kind === 'strike') { b.style.textDecoration = 'line-through'; }
+    if (kind === 'hl') {
+      b.style.background = value;
+      b.setAttribute('data-hl', value);
+    }
+    /* mousedown neutralisé : la sélection sous la barre reste intacte */
+    b.addEventListener('mousedown', function (ev) { ev.preventDefault(); ev.stopPropagation(); });
+    b.addEventListener('click', function (ev) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      if (kind === 'hl') { applyHighlight(value); }
+      else if (kind === 'hl-off') { applyHighlight(null); }
+      else { applySelCmd(SEL_CMDS[kind]); }
+    });
+    selBar.appendChild(b);
+    selBtns.push({ el: b, kind: kind, value: value });
+  }
+
+  function applySelBarLabels() {
+    if (!selBar) { return; }
+    selBtns.forEach(function (x) {
+      var lbl = ({ bold: selLabels.bold, italic: selLabels.italic,
+        underline: selLabels.underline, strike: selLabels.strike,
+        hl: selLabels.highlight, 'hl-off': selLabels.hlOff })[x.kind];
+      if (lbl) { x.el.setAttribute('title', lbl); x.el.setAttribute('aria-label', lbl); }
+    });
+  }
+
+  function hideSelBar() {
+    if (selBar && selBar.isConnected) { selBar.style.display = 'none'; }
+  }
+
+  function selTick() {
+    var sel = window.getSelection ? window.getSelection() : null;
+    if (!zoneOfSelection(sel)) { hideSelBar(); return; }
+    ensureSelBar();
+    refreshSelBar(sel);
+    positionSelBar(sel);
+  }
+
+  function refreshSelBar(sel) {
+    var st = {};
+    if (typeof document.queryCommandState === 'function') {
+      Object.keys(SEL_CMDS).forEach(function (k) {
+        try { st[k] = !!document.queryCommandState(SEL_CMDS[k]); } catch (err) { st[k] = false; }
+      });
+    }
+    var mark = hlAncestorOf(sel.anchorNode);
+    var cur = mark ? normalizeColor(mark.style.backgroundColor) : '';
+    selBtns.forEach(function (x) {
+      if (x.kind === 'hl') { x.el.classList.toggle('is-on', !!cur && normalizeColor(x.value) === cur); }
+      else if (x.kind === 'hl-off') { x.el.disabled = !mark; }
+      else { x.el.classList.toggle('is-on', !!st[x.kind]); }
+    });
+  }
+
+  function positionSelBar(sel) {
+    var rect = null;
+    try {
+      var r0 = sel.getRangeAt(0);
+      if (r0 && typeof r0.getBoundingClientRect === 'function') { rect = r0.getBoundingClientRect(); }
+    } catch (err) { rect = null; }
+    var r = rect || { left: 0, top: 0, bottom: 0, width: 0 };
+    var vw = window.innerWidth || document.documentElement.clientWidth || 800;
+    var bw = selBar.offsetWidth || 280, bh = selBar.offsetHeight || 34;
+    var x = r.left + (r.width || 0) / 2 - bw / 2;
+    x = Math.max(8, Math.min(x, Math.max(8, vw - bw - 8)));
+    var y = r.top - bh - 8;
+    if (y < 8) { y = (r.bottom || 0) + 8; }
+    selBar.style.left = Math.round(x) + 'px';
+    selBar.style.top = Math.round(Math.max(8, y)) + 'px';
+    selBar.style.display = 'flex';
+  }
+
+  /* commandes b/i/u/s : execCommand dans la zone éditable (déprécié mais le
+     seul chemin multi-navigateurs cohérent pour des toggles inline) */
+  function applySelCmd(cmd) {
+    var sel = window.getSelection ? window.getSelection() : null;
+    if (!zoneOfSelection(sel)) { return; }
+    if (typeof document.execCommand === 'function') {
+      try { document.execCommand(cmd, false, null); } catch (err) { /* silencieux */ }
+    }
+    notify('input');
+    selTick();
+  }
+
+  /* surbrillance : <mark> à fond coloré, posé/retiré à la main (execCommand
+     hiliteColor est inégal selon les navigateurs) ; même couleur sur un texte
+     déjà surligné = retrait, autre couleur = recoloration */
+  function hlAncestorOf(node) {
+    var el = node && node.nodeType === 1 ? node : (node ? node.parentElement : null);
+    var m = el && el.closest ? el.closest('mark') : null;
+    return (m && m.style && m.style.backgroundColor) ? m : null;
+  }
+
+  function normalizeColor(c) {
+    if (!c) { return ''; }
+    c = String(c).trim();
+    var m = c.match(/^#([0-9a-f]{3})$/i);
+    if (m) { return '#' + m[1].split('').map(function (h) { return h + h; }).join('').toLowerCase(); }
+    m = c.match(/^#([0-9a-f]{6})/i);
+    if (m) { return ('#' + m[1]).toLowerCase(); }
+    m = c.match(/rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)/i);
+    if (m) {
+      return '#' + [1, 2, 3].map(function (i) {
+        return ('0' + parseInt(m[i], 10).toString(16)).slice(-2);
+      }).join('');
+    }
+    return c.toLowerCase();
+  }
+
+  function unwrapHl(mark) {
+    var parent = mark.parentNode;
+    if (!parent) { return; }
+    var first = mark.firstChild, last = mark.lastChild;
+    while (mark.firstChild) { parent.insertBefore(mark.firstChild, mark); }
+    parent.removeChild(mark);
+    if (first && last && window.getSelection) {
+      try {
+        var r = document.createRange();
+        r.setStartBefore(first);
+        r.setEndAfter(last);
+        var s = window.getSelection();
+        s.removeAllRanges();
+        s.addRange(r);
+      } catch (err) { /* silencieux */ }
+    }
+  }
+
+  function applyHighlight(color) {
+    var sel = window.getSelection ? window.getSelection() : null;
+    if (!zoneOfSelection(sel)) { return; }
+    var mark = hlAncestorOf(sel.anchorNode);
+    if (!color) {
+      if (mark) { unwrapHl(mark); notify('input'); selTick(); }
+      return;
+    }
+    if (mark) {
+      if (normalizeColor(mark.style.backgroundColor) === normalizeColor(color)) { unwrapHl(mark); }
+      else { mark.style.backgroundColor = color; }
+    } else {
+      var range = sel.getRangeAt(0);
+      var mk = document.createElement('mark');
+      mk.style.backgroundColor = color;
+      try {
+        mk.appendChild(range.extractContents());
+        range.insertNode(mk);
+      } catch (err) { return; }
+      var r2 = document.createRange();
+      r2.selectNodeContents(mk);
+      sel.removeAllRanges();
+      sel.addRange(r2);
+    }
+    notify('input');
+    selTick();
+  }
+
+  document.addEventListener('selectionchange', function () {
+    clearTimeout(selBarTickTimer);
+    selBarTickTimer = setTimeout(selTick, 150);
+  });
+  document.addEventListener('mouseup', function () {
+    clearTimeout(selBarTickTimer);
+    selBarTickTimer = setTimeout(selTick, 20);
+  });
+
   /* ---------- sérialisation, état ---------- */
 
   function serialize() {
@@ -2047,7 +2304,9 @@
 
   function edited() {
     var n = 0;
-    zones.forEach(function (z, i) { if (z.textContent !== originals[i]) { n++; } });
+    zones.forEach(function (z, i) {
+      if (z.textContent !== originals[i] || z.innerHTML !== originalsHtml[i]) { n++; }
+    });
     return n;
   }
   function isDirty() { return edited() > 0 || advDirty; }
@@ -2060,6 +2319,12 @@
 
   window.LD = { mark: mark, remark: mark, serialize: serialize, drift: drift,
     isDirty: isDirty, edited: edited,
+    selbar: {
+      tick: selTick, hide: hideSelBar,
+      visible: function () { return !!(selBar && selBar.isConnected && selBar.style.display !== 'none'); },
+      apply: applySelCmd, highlight: applyHighlight,
+      colors: function () { return selPalette.slice(); }
+    },
     pageFormat: pageFormat, parsePageSize: parsePageSize,
     paged: function () { return pageBlocks() >= 2; },
     guides: applyGuides,
