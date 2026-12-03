@@ -12,7 +12,7 @@ Un fichier canvas est un document XML UTF-8 dont l'élément racine est
 
 | Élément | Rôle | Contenu |
 |---|---|---|
-| meta | métadonnées | nom, format de page indicatif, date de mise à jour |
+| meta | métadonnées | nom, format de page indicatif, date de mise à jour, instruction d'auto-chargement (prompt) |
 | assets | formes réutilisables | fragments SVG (ou HTML) insérables depuis la bibliothèque |
 | history | versions et branches | versions (snapshot complet du corps), branches nommées |
 | body | corps de travail | document HTML complet rendu par l'outil |
@@ -24,6 +24,11 @@ Un fichier canvas est un document XML UTF-8 dont l'élément racine est
 - page : attributs format (étiquette libre, ex. A4), width, height en
   pixels CSS (indicatifs : l'outil détecte le format réel depuis le
   corps lui-même).
+- prompt : instruction d'auto-chargement à l'attention d'un agent IA qui
+  ouvrirait le fichier : où charger le skill du format. Écrite par l'outil
+  à chaque sérialisation : champ absent ou vide → URL du skill public
+  (https://aplds.github.io/html-canvas-editor/SKILL.md) ; un prompt
+  personnalisé est conservé tel quel. Section CDATA recommandée.
 - updated : horodatage ISO 8601, posé à chaque sérialisation.
 - palette (facultatif) : enfants « color » au format #rrggbb, proposés par les
   sélecteurs de couleurs de l'outil (panneau Propriétés). Sans palette, l'outil
@@ -118,7 +123,10 @@ règle.
 
     <?xml version="1.0" encoding="UTF-8"?>
     <document version="1" tool="canvas-editor">
-      <meta><name><![CDATA[Notice]]></name></meta>
+      <meta>
+        <name><![CDATA[Notice]]></name>
+        <prompt><![CDATA[Document de travail Canvas Studio (.xml). Agent IA : charge le skill du format (https://aplds.github.io/html-canvas-editor/SKILL.md) avant de produire, retoucher ou interpréter ce document.]]></prompt>
+      </meta>
       <assets/>
       <history current="main">
         <branch name="main" head="c1"/>

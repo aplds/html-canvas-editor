@@ -112,6 +112,12 @@ Visible uniquement en mode avancé.
   SVG). Chaque retouche est annulable d'un Ctrl+Z. Un fichier `.xml`
   peut fournir sa palette (meta/palette) : elle remplace la sélection
   neutre par défaut dans les sélecteurs.
+- **Fichier auto-documenté (meta/prompt)** : tout `.xml` enregistré par
+  l'outil porte un champ `meta/prompt` qui renvoie au skill public du
+  format (https://aplds.github.io/html-canvas-editor/SKILL.md) : un agent
+  IA qui ouvre le fichier sait où charger les instructions du format,
+  sans manipulation complémentaire. Un prompt personnalisé posé dans le
+  fichier est conservé tel quel.
 - **Calques** (panneau droit) : les éléments posés et les filigranes
   `svg.forme-agro` sont listés — masquer/afficher (un calque masqué
   n'imprime pas mais reste dans le fichier), sélectionner (clic),
