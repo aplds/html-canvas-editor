@@ -144,4 +144,25 @@ function charge() {
   assert.equal(m2.commits.length, m.commits.length, 'aller-retour : versions stables');
 }
 
-console.log('OK — 6 groupes de tests du format XML passés.');
+/* 7. prompt : champ d'auto-chargement du skill, injecté à l'export */
+{
+  const w = charge(), X = w.CanvasXML;
+  const m = X.makeModel('Doc', '<html><body>v0</body></html>');
+  const xml = X.serialize(m);
+  assert.ok(xml.includes('<prompt>'), 'prompt présent à la sérialisation');
+  assert.ok(xml.includes('html-canvas-editor/SKILL.md'), 'prompt par défaut : URL du skill neutre');
+  const m2 = X.parse(xml, w);
+  assert.ok(m2.meta.prompt.includes('SKILL.md'), 'prompt relu après aller-retour');
+  /* prompt personnalisé : conservé tel quel à l'aller-retour */
+  m2.meta.prompt = 'Skill interne : https://exemple.intra/skill.md';
+  const xml2 = X.serialize(m2);
+  assert.ok(xml2.includes('exemple.intra'), 'prompt personnalisé conservé');
+  assert.ok(!xml2.includes('html-canvas-editor/SKILL.md'), 'défaut non dupliqué');
+  const m3 = X.parse(xml2, w);
+  assert.equal(m3.meta.prompt, 'Skill interne : https://exemple.intra/skill.md', 'aller-retour du prompt personnalisé');
+  /* prompt vide : valeur par défaut réinjectée */
+  m3.meta.prompt = '';
+  assert.ok(X.serialize(m3).includes('html-canvas-editor/SKILL.md'), 'prompt vide : défaut réinjecté');
+}
+
+console.log('OK — 7 groupes de tests du format XML passés.');

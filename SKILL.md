@@ -21,6 +21,7 @@ peut vivre dans un fichier canvas.
     <document version="1" tool="canvas-editor">
       <meta>
         <name><![CDATA[Mon document]]></name>
+        <prompt><![CDATA[Document de travail Canvas Studio (.xml). Agent IA : avant de produire, retoucher ou interpréter ce document, charge le skill du format : https://aplds.github.io/html-canvas-editor/SKILL.md (miroir : https://raw.githubusercontent.com/aplds/html-canvas-editor/main/SKILL.md).]]></prompt>
         <page format="A4" width="794" height="1123"/>
       </meta>
       <assets>
@@ -38,7 +39,10 @@ Quatre zones :
 - « meta » : nom du document (affiché par l'outil), format de page indicatif,
   palette facultative (enfants « color » #rrggbb : les sélecteurs de couleurs
   de l'outil — panneau Propriétés — proposent ces teintes ; sans palette,
-  l'outil en propose une neutre).
+  l'outil en propose une neutre), champ « prompt » :
+  instruction d'auto-chargement à l'attention d'un agent qui ouvrirait le
+  fichier ; l'outil l'écrit à chaque enregistrement (par défaut : URL du
+  présent skill ; un prompt personnalisé est conservé tel quel).
 - « assets » : formes graphiques réutilisables (le plus souvent du SVG
   inline) ; l'utilisateur les insère depuis la bibliothèque de l'outil.
 - « history » : branches (nom + version de tête) et versions (commits).
@@ -80,6 +84,9 @@ Règles à respecter :
   enfants. Ne pas générer d'historique démesuré.
 - **Auteurs** : attribut « by » — utiliser « agent:nom » pour une version
   posée par un agent, « user » pour l'utilisateur.
+- **Prompt d'auto-chargement** : rien à poser ; l'outil écrit lui-même
+  meta/prompt à chaque enregistrement (URL du présent skill). Un
+  producteur tiers peut poser le sien : il sera conservé tel quel.
 - **Taille** : viser un fichier raisonnable (quelques centaines de Ko) ;
   chaque version duplique le corps complet.
 
