@@ -5,7 +5,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node tests/test_inject.mjs && node tests/test_format.mjs && node tests/test_advanced.mjs && node tests/test_elements.mjs && node tests/test_undo.mjs && node tests/test_keyboard.mjs && node tests/test_links.mjs && node tests/test_snap.mjs && node tests/test_shapes.mjs && node tests/test_guides.mjs && node tests/test_xml.mjs && node tests/test_props.mjs"
+    "test": "node tests/test_inject.mjs && node tests/test_format.mjs && node tests/test_advanced.mjs && node tests/test_elements.mjs && node tests/test_undo.mjs && node tests/test_keyboard.mjs && node tests/test_links.mjs && node tests/test_snap.mjs && node tests/test_shapes.mjs && node tests/test_guides.mjs && node tests/test_xml.mjs && node tests/test_props.mjs && node tests/test_selbar.mjs"
   },
   "devDependencies": {
     "jsdom": "^24.0.0"

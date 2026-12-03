@@ -39,6 +39,12 @@
       'ctx-link-open': 'Ouvrir le lien dans un onglet',
       'ctx-link-unwrap': 'Retirer le lien (conserver le texte)',
       'ctx-link-prompt': 'Adresse du lien (laisser vide pour la retirer)',
+      'sel-bold': 'Gras',
+      'sel-italic': 'Italique',
+      'sel-underline': 'Soulign\u00e9',
+      'sel-strike': 'Barr\u00e9',
+      'sel-highlight': 'Surbrillance',
+      'sel-hl-off': 'Retirer la surbrillance',
       'lib-hint': 'Glissez un \u00e9l\u00e9ment vers le document pour l\u2019ins\u00e9rer.',
       'panel-fold-t': 'Replier ce panneau',
       'panel-resize-t': 'Redimensionner ce panneau',
@@ -188,6 +194,12 @@
       'ctx-link-open': 'Open link in a tab',
       'ctx-link-unwrap': 'Remove link (keep text)',
       'ctx-link-prompt': 'Link address (leave empty to remove)',
+      'sel-bold': 'Bold',
+      'sel-italic': 'Italic',
+      'sel-underline': 'Underline',
+      'sel-strike': 'Strikethrough',
+      'sel-highlight': 'Highlight',
+      'sel-hl-off': 'Remove highlight',
       'lib-hint': 'Drag an element onto the document to insert it.',
       'panel-fold-t': 'Collapse this panel',
       'panel-resize-t': 'Resize this panel',
@@ -446,7 +458,16 @@
           '.ed-zone{outline:1px dashed rgba(13,110,253,.35);outline-offset:2px;border-radius:1px}' +
           '.ed-zone:hover{outline-color:rgba(13,110,253,.65)}' +
           '.ed-zone:focus{outline:2px solid #0d6efd;outline-offset:2px}' +
-          'body.ed-editing a{cursor:default}';
+          'body.ed-editing a{cursor:default}' +
+          '.ed-selbar{position:fixed;z-index:2147483647;display:none;align-items:center;gap:2px;background:#fff;color:#282929;border:1px solid #c8ccd4;border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.25);padding:4px;font:13px/1 system-ui,"Segoe UI",sans-serif}' +
+          '.ed-selbar button{border:0;background:transparent;border-radius:5px;cursor:pointer;padding:5px 9px;color:#282929}' +
+          '.ed-selbar button:hover{background:#eef1f5}' +
+          '.ed-selbar button.is-on{background:#e7f1ff;color:#000091}' +
+          '.ed-selbar .ed-selbar-sep{width:1px;background:#c8ccd4;margin:3px;align-self:stretch}' +
+          '.ed-selbar .ed-hl{width:16px;height:16px;padding:0;border-radius:50%;border:1px solid rgba(0,0,0,.25);box-sizing:border-box}' +
+          '.ed-selbar .ed-hl.is-on{outline:2px solid #0d6efd;outline-offset:1px}' +
+          '.ed-selbar .ed-hl-off{width:20px;height:16px;padding:0;border-radius:50%;background:linear-gradient(135deg,transparent 44%,#c92a2a 44%,#c92a2a 56%,transparent 56%)}' +
+          '.ed-selbar button:disabled{opacity:.4;cursor:default}';
         doc.head.appendChild(style);
         /* script d'édition */
         fetch(INJECT_URL).then(function (r) { return r.text(); }).then(function (src) {
@@ -458,6 +479,7 @@
           el.saveDot.hidden = true;
           if (state.advanced) { postAdvanced(true); }   /* réactive après rechargement */
           sendInjectI18n();       /* menu contextuel et noms amicaux suivent la langue */
+          sendDocPalette();      /* palette de surbrillance de la barre de s\u00e9lection */
           postToDoc({ kind: 'guides', on: state.guides });   /* repères A4 en aperçu */
           postToDoc({ kind: 'layers-request' });   /* calques du document dès l'ouverture */
           adaptFormat();         /* le format du fichier s'applique ici */
@@ -595,6 +617,11 @@
       document.addEventListener('mouseup', up);
     });
   }
+  /* palette du document pour la barre de sélection (couleurs de surbrillance) */
+  function sendDocPalette() {
+    postToDoc({ kind: 'set-palette', colors: state.palette.slice() });
+  }
+
   /* i18n du document rendu : libellés du menu contextuel + noms amicaux */
   function sendInjectI18n() {
     var nd = NAMES[state.lang];
@@ -606,7 +633,10 @@
         lock: t('ctx-lock'),
         unlock: t('ctx-unlock'), del: t('ctx-del'),
         linkEdit: t('ctx-link-edit'), linkOpen: t('ctx-link-open'),
-        linkUnwrap: t('ctx-link-unwrap'), linkPrompt: t('ctx-link-prompt')
+        linkUnwrap: t('ctx-link-unwrap'), linkPrompt: t('ctx-link-prompt'),
+        selBold: t('sel-bold'), selItalic: t('sel-italic'),
+        selUnderline: t('sel-underline'), selStrike: t('sel-strike'),
+        selHighlight: t('sel-highlight'), selHlOff: t('sel-hl-off')
       },
       names: names
     });
