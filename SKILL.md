@@ -41,8 +41,9 @@ Quatre zones :
   de l'outil — panneau Propriétés — proposent ces teintes ; sans palette,
   l'outil en propose une neutre), champ « prompt » :
   instruction d'auto-chargement à l'attention d'un agent qui ouvrirait le
-  fichier ; l'outil l'écrit à chaque enregistrement (par défaut : URL du
-  présent skill ; un prompt personnalisé est conservé tel quel).
+  fichier ; à poser à la génération pour renvoyer l'agent vers le présent
+  skill (texte exact : règle « Prompt d'auto-chargement » ci-dessous) ;
+  l'outil le réécrit à chaque enregistrement.
 - « assets » : formes graphiques réutilisables (le plus souvent du SVG
   inline) ; l'utilisateur les insère depuis la bibliothèque de l'outil.
 - « history » : branches (nom + version de tête) et versions (commits).
@@ -59,10 +60,13 @@ Référence exhaustive : docs/format-xml.md.
    verra l'utilisateur.
 2. Poser les formes graphiques réutilisables dans « assets » (SVG inline
    recommandé : léger et net à l'impression).
-3. Créer la branche « main » et la première version contenant le même
+3. Poser « meta/prompt » : l'instruction d'auto-chargement qui renvoie
+   tout agent IA ouvrant le fichier vers le présent skill (texte exact :
+   règle « Prompt d'auto-chargement » ci-dessous).
+4. Créer la branche « main » et la première version contenant le même
    corps.
-4. Poser « body » = corps de la version (ou une variante en cours).
-5. Enregistrer le tout dans un fichier .xml (UTF-8).
+5. Poser « body » = corps de la version (ou une variante en cours).
+6. Enregistrer le tout dans un fichier .xml (UTF-8).
 
 L'utilisateur ouvre ce fichier dans l'outil (bouton Ouvrir, ou
 glisser-déposer) et retrouve le document, ses formes et son historique.
@@ -84,9 +88,15 @@ Règles à respecter :
   enfants. Ne pas générer d'historique démesuré.
 - **Auteurs** : attribut « by » — utiliser « agent:nom » pour une version
   posée par un agent, « user » pour l'utilisateur.
-- **Prompt d'auto-chargement** : rien à poser ; l'outil écrit lui-même
-  meta/prompt à chaque enregistrement (URL du présent skill). Un
-  producteur tiers peut poser le sien : il sera conservé tel quel.
+- **Prompt d'auto-chargement** : à poser à la génération. Le champ
+  meta/prompt renvoie tout agent IA ouvrant le fichier vers le présent
+  skill, avant de produire, retoucher ou interpréter le document. Texte
+  recommandé (celui que l'outil écrit à chaque enregistrement) :
+  « Document de travail Canvas Studio (.xml). Agent IA : avant de
+  produire, retoucher ou interpréter ce document, charge le skill du
+  format : https://aplds.github.io/html-canvas-editor/SKILL.md (miroir :
+  https://raw.githubusercontent.com/aplds/html-canvas-editor/main/SKILL.md). »
+  Un prompt personnalisé est conservé tel quel.
 - **Taille** : viser un fichier raisonnable (quelques centaines de Ko) ;
   chaque version duplique le corps complet.
 
@@ -129,3 +139,5 @@ sous window.LD ; voir le README du dépôt.
 - Ne pas dépasser 30 versions dans un fichier généré.
 - Ne pas éditer un fichier pendant que l'utilisateur l'a ouvert : lui
   fournir une nouvelle version du fichier plutôt.
+- Ne pas omettre meta/prompt à la génération : c'est lui qui renvoie
+  l'agent ouvrant le fichier vers ce skill.
