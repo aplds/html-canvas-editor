@@ -2182,7 +2182,11 @@
      seul chemin multi-navigateurs cohérent pour des toggles inline) */
   function applySelCmd(cmd) {
     var sel = window.getSelection ? window.getSelection() : null;
-    if (!zoneOfSelection(sel)) { return; }
+    var zone = zoneOfSelection(sel);
+    if (!zone) { return; }
+    /* execCommand exige une zone \u00e9ditable ayant le focus : une s\u00e9lection
+       pos\u00e9e par script ne le donne pas, un vrai clic oui ; on l'assure */
+    try { zone.focus(); } catch (err) { /* silencieux */ }
     if (typeof document.execCommand === 'function') {
       try { document.execCommand(cmd, false, null); } catch (err) { /* silencieux */ }
     }
