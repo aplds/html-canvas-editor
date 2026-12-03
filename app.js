@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.23';
+  var VERSION = '1.25';
 
   /* résolu relativement au script (pas à la page) : fiable quel que soit le dossier */
   var INJECT_URL = new URL('inject.js',
