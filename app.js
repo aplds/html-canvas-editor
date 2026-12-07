@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.28';
+  var VERSION = '1.29';
 
   /* résolu relativement au script (pas à la page) : fiable quel que soit le dossier */
   var INJECT_URL = new URL('inject.js',
@@ -559,9 +559,13 @@
     var stR = el.stage.getBoundingClientRect();
     var fr = null;
     try { fr = el.frame.getBoundingClientRect(); } catch (err) { fr = null; }
+    var CMT_W = 292, CMT_GAP = 6;   /* largeur de boite, ecart au document */
     var rightGap = 5;
     if (fr && fr.width > 0) {
-      rightGap = Math.max(5, Math.round(stR.right - fr.right) + 6);
+      /* bord gauche de la boite a CMT_GAP du bord droit du document :
+         right = (stage - document) - largeur - ecart, rabattu au bord
+         de la fenetre si le document deborde (zoom manuel) */
+      rightGap = Math.max(5, Math.round(stR.right - fr.right) - CMT_W - CMT_GAP);
     }
     var head = el.comments.querySelector('.ed-panel-head');
     if (head) { head.style.right = rightGap + 'px'; }
