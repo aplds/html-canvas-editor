@@ -68,6 +68,7 @@ var CanvasXML = (function () {
     var model = {
       meta: { name: '', page: null, prompt: '' },
       assets: [],
+      comments: [],
       current: 'main',
       branches: [],
       commits: [],
@@ -126,6 +127,33 @@ var CanvasXML = (function () {
       });
     });
 
+    /* commentaires : fils de discussion ancrés dans le corps (facultatif) */
+    var cmtsEl = childrenBy(root, 'comments')[0];
+    if (cmtsEl) {
+      childrenBy(cmtsEl, 'comment').forEach(function (c) {
+        var cm = {
+          id: c.getAttribute('id') || '',
+          author: c.getAttribute('author') || '',
+          role: c.getAttribute('role') || 'human',
+          created: c.getAttribute('created') || '',
+          closed: c.getAttribute('closed') === 'true' || c.getAttribute('closed') === '1',
+          text: txt(childrenBy(c, 'text')[0]),
+          replies: []
+        };
+        childrenBy(c, 'reply').forEach(function (r) {
+          cm.replies.push({
+            id: r.getAttribute('id') || '',
+            author: r.getAttribute('author') || '',
+            role: r.getAttribute('role') || 'human',
+            created: r.getAttribute('created') || '',
+            closing: r.getAttribute('closing') === 'true' || r.getAttribute('closing') === '1',
+            text: txt(r)
+          });
+        });
+        model.comments.push(cm);
+      });
+    }
+
     model.body = txt(childrenBy(root, 'body')[0]);
     /* le corps de travail peut manquer : repli sur la tête courante */
     if (!model.body) { model.body = headBody(model); }
@@ -176,6 +204,27 @@ var CanvasXML = (function () {
         '" note="' + escAttr(c.note || '') + '">' + cdata(c.body) + '</commit>');
     });
     L.push('  </history>');
+    if (m.comments && m.comments.length) {
+      L.push('  <comments>');
+      m.comments.forEach(function (c) {
+        L.push('    <comment id="' + escAttr(c.id) + '"' +
+          (c.author ? ' author="' + escAttr(c.author) + '"' : '') +
+          ' role="' + escAttr(c.role || 'human') + '"' +
+          ' created="' + escAttr(c.created || '') + '"' +
+          ' closed="' + (c.closed ? 'true' : 'false') + '">');
+        L.push('      <text>' + cdata(c.text) + '</text>');
+        (c.replies || []).forEach(function (r) {
+          L.push('      <reply id="' + escAttr(r.id) + '"' +
+            (r.author ? ' author="' + escAttr(r.author) + '"' : '') +
+            ' role="' + escAttr(r.role || 'human') + '"' +
+            ' created="' + escAttr(r.created || '') + '"' +
+            (r.closing ? ' closing="true"' : '') +
+            '>' + cdata(r.text) + '</reply>');
+        });
+        L.push('    </comment>');
+      });
+      L.push('  </comments>');
+    }
     L.push('  <body>' + cdata(m.body || '') + '</body>');
     L.push('</' + ROOT + '>');
     return L.join('\n');
@@ -187,6 +236,7 @@ var CanvasXML = (function () {
     return {
       meta: { name: name || '', page: null, prompt: '' },
       assets: [],
+      comments: [],
       current: 'main',
       branches: [{ name: 'main', head: '' }],
       commits: [],

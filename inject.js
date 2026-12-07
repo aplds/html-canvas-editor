@@ -1288,7 +1288,8 @@
   /* barre de selection : libelles + palette de surbrillance (remplacee par la
      palette du document des que le parent l'envoie) */
   var selLabels = { bold: 'Gras', italic: 'Italique', underline: 'Soulign\u00e9',
-    strike: 'Barr\u00e9', highlight: 'Surbrillance', hlOff: 'Retirer la surbrillance' };
+    strike: 'Barr\u00e9', highlight: 'Surbrillance', hlOff: 'Retirer la surbrillance',
+    comment: 'Commenter' };
   var selPalette = ['#282929', '#595959', '#a6a6a6', '#d9d9d9', '#ffffff', '#1a5c8a', '#3fb498', '#b03a2e'];
   var ctxMenu = null;
   function closeCtx() {
@@ -1779,10 +1780,11 @@
          'linkEdit', 'linkOpen', 'linkUnwrap', 'linkPrompt'].forEach(function (k) {
           if (m.labels[k]) { ctxLabels[k] = m.labels[k]; }
         });
-        ['selBold', 'selItalic', 'selUnderline', 'selStrike', 'selHighlight', 'selHlOff']
+        ['selBold', 'selItalic', 'selUnderline', 'selStrike', 'selHighlight', 'selHlOff', 'selComment']
           .forEach(function (k) {
             var kk = { selBold: 'bold', selItalic: 'italic', selUnderline: 'underline',
-              selStrike: 'strike', selHighlight: 'highlight', selHlOff: 'hlOff' }[k];
+              selStrike: 'strike', selHighlight: 'highlight', selHlOff: 'hlOff',
+              selComment: 'comment' }[k];
             if (m.labels[k]) { selLabels[kk] = m.labels[k]; }
           });
         applySelBarLabels();
@@ -1828,6 +1830,11 @@
     else if (m.kind === 'layer-order') { orderLayer(m.i | 0, !!m.front); }
     else if (m.kind === 'layer-rename') { renameLayer(m.i | 0, String(m.name || '')); }
     else if (m.kind === 'layers-request') { notifyLayers(); }
+    else if (m.kind === 'comment-anchor') {
+      notify('comment-anchored', { id: m.id, ok: wrapCommentAnchor(String(m.id || '')) });
+    }
+    else if (m.kind === 'comments-sync') { syncComments(m.ids, m.open); }
+    else if (m.kind === 'comment-focus') { focusComment(String(m.id || '')); }
   });
 
   /* ---------- événements ---------- */
@@ -2093,13 +2100,18 @@
     selBar.appendChild(sep);
     selPalette.forEach(function (c) { addSelBtn('hl', '', c); });
     addSelBtn('hl-off', '');
+    var sep2 = document.createElement('span');
+    sep2.className = 'ed-selbar-sep';
+    selBar.appendChild(sep2);
+    addSelBtn('comment', String.fromCharCode(0xD83D, 0xDCAC));
     applySelBarLabels();
   }
 
   function addSelBtn(kind, glyph, value) {
     var b = document.createElement('button');
     b.type = 'button';
-    b.className = kind === 'hl' ? 'ed-hl' : (kind === 'hl-off' ? 'ed-hl-off' : 'ed-fmt');
+    b.className = kind === 'hl' ? 'ed-hl' :
+      (kind === 'hl-off' ? 'ed-hl-off' : (kind === 'comment' ? 'ed-comment' : 'ed-fmt'));
     if (glyph) { b.textContent = glyph; }
     if (kind === 'bold') { b.style.fontWeight = 'bold'; }
     if (kind === 'italic') { b.style.fontStyle = 'italic'; }
@@ -2116,6 +2128,7 @@
       ev.stopPropagation();
       if (kind === 'hl') { applyHighlight(value); }
       else if (kind === 'hl-off') { applyHighlight(null); }
+      else if (kind === 'comment') { commentFromSelection(); }
       else { applySelCmd(SEL_CMDS[kind]); }
     });
     selBar.appendChild(b);
@@ -2127,7 +2140,8 @@
     selBtns.forEach(function (x) {
       var lbl = ({ bold: selLabels.bold, italic: selLabels.italic,
         underline: selLabels.underline, strike: selLabels.strike,
-        hl: selLabels.highlight, 'hl-off': selLabels.hlOff })[x.kind];
+        hl: selLabels.highlight, 'hl-off': selLabels.hlOff,
+        comment: selLabels.comment })[x.kind];
       if (lbl) { x.el.setAttribute('title', lbl); x.el.setAttribute('aria-label', lbl); }
     });
   }
@@ -2274,6 +2288,81 @@
     selBarTickTimer = setTimeout(selTick, 20);
   });
 
+  /* ---------- commentaires : ancres dans le texte ---------- */
+
+  /* Le texte commenté est enveloppé dans <span data-ed-c="kN"> ; le fil
+     (texte, auteur, réponses, clôture) vit côté application et part dans
+     le fichier .xml. L'ancre reste dans le corps : un agent qui rouvre le
+     document voit le lien entre chaque commentaire et son passage. */
+  var cmtSavedRange = null;      /* sélection préservée pendant la saisie */
+
+  function commentFromSelection() {
+    var sel = window.getSelection ? window.getSelection() : null;
+    if (!zoneOfSelection(sel)) { return; }
+    try { cmtSavedRange = sel.getRangeAt(0).cloneRange(); }
+    catch (err) { cmtSavedRange = null; }
+    hideSelBar();
+    notify('comment-request', {});
+  }
+
+  function wrapCommentAnchor(id) {
+    var r = cmtSavedRange;
+    cmtSavedRange = null;
+    if (!r || !r.startContainer || !r.startContainer.isConnected ||
+        !r.endContainer || !r.endContainer.isConnected) { return false; }
+    var span = document.createElement('span');
+    span.setAttribute('data-ed-c', id);
+    try {
+      span.appendChild(r.extractContents());
+      r.insertNode(span);
+    } catch (err) { return false; }
+    notify('input');             /* le corps change : le document est sale */
+    return true;
+  }
+
+  function unwrapAnchor(span) {
+    var parent = span.parentNode;
+    if (!parent) { return; }
+    while (span.firstChild) { parent.insertBefore(span.firstChild, span); }
+    parent.removeChild(span);
+  }
+
+  /* le parent décrit les commentaires vivants : une ancre sans commentaire
+     (après restauration d'une version) est retirée ; une ancre close perd
+     son surlignage. Le re-marquage qui suit le nettoyage repart d'un
+     instantané propre : le document n'est pas faussement signalé sale. */
+  function syncComments(ids, openIds) {
+    var known = {}, open = {};
+    (ids || []).forEach(function (i) { known[i] = 1; });
+    (openIds || []).forEach(function (i) { open[i] = 1; });
+    var cleaned = false;
+    document.querySelectorAll('[data-ed-c]').forEach(function (sp) {
+      var id = sp.getAttribute('data-ed-c');
+      if (!known[id]) { unwrapAnchor(sp); cleaned = true; }
+      else {
+        sp.classList.toggle('ed-c-closed', !open[id]);
+        if (sp.getAttribute('class') === '') { sp.removeAttribute('class'); }
+      }
+    });
+    if (cleaned) { mark(); }
+  }
+
+  function focusComment(id) {
+    var sp = document.querySelector('[data-ed-c="' + id + '"]');
+    if (!sp) { return false; }
+    try { sp.scrollIntoView({ block: 'center' }); } catch (err) { /* jsdom */ }
+    sp.classList.add('ed-c-flash');
+    setTimeout(function () { sp.classList.remove('ed-c-flash'); }, 1800);
+    return true;
+  }
+
+  /* clic sur une ancre : le parent ouvre le fil correspondant */
+  document.addEventListener('click', function (e) {
+    if (advOn) { return; }
+    var a = e.target && e.target.closest ? e.target.closest('[data-ed-c]') : null;
+    if (a) { notify('comment-click', { id: a.getAttribute('data-ed-c') }); }
+  });
+
   /* ---------- sérialisation, état ---------- */
 
   function serialize() {
@@ -2288,6 +2377,11 @@
     clone.querySelectorAll('[data-ed-injected]').forEach(function (el) { el.remove(); });
     clone.querySelectorAll('.ed-transparent-bg').forEach(function (el) {
       el.classList.remove('ed-transparent-bg');
+      if (el.getAttribute('class') === '') { el.removeAttribute('class'); }
+    });
+    clone.querySelectorAll('[data-ed-c]').forEach(function (el) {
+      el.classList.remove('ed-c-closed');
+      el.classList.remove('ed-c-flash');
       if (el.getAttribute('class') === '') { el.removeAttribute('class'); }
     });
     var body = clone.querySelector('body');
@@ -2328,6 +2422,17 @@
       visible: function () { return !!(selBar && selBar.isConnected && selBar.style.display !== 'none'); },
       apply: applySelCmd, highlight: applyHighlight,
       colors: function () { return selPalette.slice(); }
+    },
+    comments: {
+      count: function () { return document.querySelectorAll('[data-ed-c]').length; },
+      ids: function () {
+        return [].map.call(document.querySelectorAll('[data-ed-c]'), function (sp) {
+          return sp.getAttribute('data-ed-c');
+        });
+      },
+      request: commentFromSelection,
+      focus: focusComment,
+      sync: function (ids, open) { syncComments(ids, open); }
     },
     pageFormat: pageFormat, parsePageSize: parsePageSize,
     paged: function () { return pageBlocks() >= 2; },

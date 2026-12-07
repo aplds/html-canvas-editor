@@ -8,13 +8,14 @@ agent (skill) se trouve dans SKILL.md à la racine du dépôt.
 ## Vue d'ensemble
 
 Un fichier canvas est un document XML UTF-8 dont l'élément racine est
-« document » avec l'attribut version="1". Il décrit quatre zones :
+« document » avec l'attribut version="1". Il décrit cinq zones :
 
 | Élément | Rôle | Contenu |
 |---|---|---|
 | meta | métadonnées | nom, format de page indicatif, date de mise à jour, instruction d'auto-chargement (prompt) |
 | assets | formes réutilisables | fragments SVG (ou HTML) insérables depuis la bibliothèque |
 | history | versions et branches | versions (snapshot complet du corps), branches nommées |
+| comments | commentaires ancrés | fils de discussion liés à des passages du corps : tickets, réponses, clôture |
 | body | corps de travail | document HTML complet rendu par l'outil |
 
 ## meta
@@ -90,6 +91,43 @@ branche, et les versions dont elle était le parent deviennent des
 racines de leur sous-historique (attribut parent vide). Les têtes de
 branches ne sont jamais retirées.
 
+## comments
+
+Facultatif. Fils de discussion ancrés dans le corps : chaque passage
+commenté porte une ancre <span data-ed-c="kN">, et chaque commentaire
+décrit le fil correspondant. Un agent IA lit ce bloc comme des tickets :
+un commentaire ouvert attend une réponse ; la clôture le retire de la
+liste des tickets.
+
+Commentaire (« comment ») :
+
+- id : k + entier, unique ; les réponses partagent la même série ;
+- author : auteur affiché ; attribut omis pour un commentaire posé par un
+  agent (role="llm") ;
+- role : human (défaut) ou llm ;
+- created : ISO 8601 ;
+- closed : true quand le fil est clos ;
+- text : le commentaire, section CDATA dans un élément « text » ;
+- réponses : zéro ou plusieurs éléments « reply », mêmes attributs, plus
+  closing="true" pour la réponse de clôture ; le texte de la réponse est
+  le contenu CDATA de l'élément.
+
+À l'ouverture, l'outil retire les ancres orphelines (le commentaire reste
+lisible) et neutralise le surlignage des fils clos. Les commentaires ne
+sont pas visibles en mode avancé (géométrie).
+
+Exemple :
+
+    <comments>
+      <comment id="k1" author="Tintin" role="human" created="2026-12-07T10:00:00.000Z" closed="false">
+        <text><![CDATA[Ce passage mérite une relecture]]></text>
+      </comment>
+      <comment id="k3" role="llm" created="2026-12-07T11:00:00.000Z" closed="true">
+        <text><![CDATA[Passage vérifié]]></text>
+        <reply id="k4" role="llm" created="2026-12-07T12:00:00.000Z" closing="true"><![CDATA[Corrigé dans la version c1]]></reply>
+      </comment>
+    </comments>
+
 ## body
 
 Le corps de travail courant : un document HTML complet (doctype et
@@ -133,5 +171,8 @@ règle.
         <branch name="main" head="c1"/>
         <commit id="c1" parent="" time="2026-12-02T12:00:00.000Z" by="agent:redaction" note="Première version"><![CDATA[<!DOCTYPE html><html><body><p>Bonjour</p></body></html>]]></commit>
       </history>
+      <comments>
+        <comment id="k1" author="Tintin" role="human" created="2026-12-07T10:00:00.000Z" closed="true"><text><![CDATA[Vérifier le titre]]></text><reply id="k2" role="llm" created="2026-12-07T11:00:00.000Z" closing="true"><![CDATA[Corrigé dans la version c1]]></reply></comment>
+      </comments>
       <body><![CDATA[<!DOCTYPE html><html><body><p>Bonjour</p></body></html>]]></body>
     </document>

@@ -34,7 +34,7 @@ peut vivre dans un fichier canvas.
       <body><![CDATA[<!DOCTYPE html><html><body>…corps de travail courant…</body></html>]]></body>
     </document>
 
-Quatre zones :
+Cinq zones :
 
 - « meta » : nom du document (affiché par l'outil), format de page indicatif,
   palette facultative (enfants « color » #rrggbb : les sélecteurs de couleurs
@@ -48,6 +48,12 @@ Quatre zones :
   inline) ; l'utilisateur les insère depuis la bibliothèque de l'outil.
 - « history » : branches (nom + version de tête) et versions (commits).
   Chaque version embarque un **snapshot complet** du corps HTML.
+- « comments » : commentaires ancrés dans le corps (le passage porte
+  l'ancre <span data-ed-c="kN">). Un commentaire ouvert est un ticket :
+  un agent y répond (reply), puis le clore (closed="true", la réponse de
+  clôture porte closing="true"). Un agent peut aussi poser un
+  commentaire : ancre dans le corps + fil ici, role="llm", sans author.
+  Référence : docs/format-xml.md.
 - « body » : le corps de travail courant, celui que l'outil ouvre et rend.
   Il peut différer de la tête de la branche (retouches non enregistrées).
 
@@ -111,6 +117,11 @@ Règles à respecter :
   masqué reste dans le fichier (display none) et n'imprime pas.
 - Les formes (« assets ») sont des fragments SVG/HTML insérables, pas du
   contenu du document.
+- Les commentaires ouverts (bloc « comments ») sont des tickets :
+  répondre (reply), clore ceux qui sont traités (closed="true" avec reply
+  closing="true"). L'ancre data-ed-c="kN" du corps désigne le passage
+  commenté : la préserver en retouchant le corps, sinon l'outil retirera
+  l'ancre orpheline (le commentaire restera lisible, sans ancrage).
 
 ## Piloter l'outil en page (API window.ED)
 

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Canvas Studio</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=1.25">
+<link rel="stylesheet" href="style.css?v=1.26">
 </head>
 <body>
 
@@ -34,6 +34,9 @@
     <button class="ed-btn" id="ed-btn-adv" aria-pressed="false" data-i18n="btn-adv" data-i18n-title="btn-adv-t" title="Mode avanc&eacute; : clic pour s&eacute;lectionner, Maj+clic pour cumuler, Alt+clic pour attraper l&rsquo;&eacute;l&eacute;ment situ&eacute; dessous. Fl&egrave;ches : d&eacute;placer (Maj : 10 px, Alt+fl&egrave;ches : redimensionner), Suppr : supprimer, Ctrl+D : dupliquer, Tab : parcourir, &Eacute;chap : d&eacute;s&eacute;lectionner. Le mode texte seul reste le mode par d&eacute;faut.">Avanc&eacute;</button>
     <button class="ed-btn" id="ed-btn-more" aria-haspopup="menu" aria-expanded="false" data-i18n="btn-more" data-i18n-title="btn-more-t" title="Actions moins fr&eacute;quentes : abandon des retouches, r&eacute;initialisation, documentation pour les agents">Plus &#9662;</button>
     <span class="ed-sep"></span>
+    <label id="ed-author-wrap" data-i18n-title="author-t" title="Auteur des commentaires">
+      <span id="ed-author-ico">&#128172;</span><input type="text" id="ed-author" maxlength="40" autocomplete="off" spellcheck="false" placeholder="Auteur">
+    </label>
     <button class="ed-btn ed-zoom" id="ed-btn-dark" data-i18n-title="btn-dark-t" title="Basculer le mode sombre">&#127769;</button>
     <button class="ed-btn ed-zoom" id="ed-btn-lang" data-i18n-title="btn-lang-t" title="Changer la langue de l'interface (FR/EN)">FR</button>
   </div>
@@ -94,6 +97,10 @@
     </div>
     <div id="ed-tree-list" class="ed-panel-body"></div>
   </aside>
+  <aside id="ed-comments" hidden>
+    <div class="ed-panel-head"><strong data-i18n="comments-title">Commentaires</strong><span style="display:flex;align-items:center;gap:6px"><span id="ed-comments-count"></span><button class="ed-btn ed-panel-fold" id="ed-comments-fold" data-i18n-title="comments-fold-t" title="Masquer les commentaires">&#215;</button></span></div>
+    <div id="ed-comments-body" class="ed-panel-body"></div>
+  </aside>
   <button id="ed-lib-open" class="ed-open-strip" hidden data-i18n-title="lib-open-t" title="Afficher les &eacute;l&eacute;ments">&#8249;</button>
   <button id="ed-tree-open" class="ed-open-strip ed-open-right" hidden data-i18n-title="tree-open-t" title="Afficher la structure">&#8250;</button>
 </div>
@@ -112,7 +119,7 @@
 <div id="ed-toasts"></div>
 <footer id="ed-status-bar"><span id="ed-status">Pr&ecirc;t.</span></footer>
 
-<script src="xml.js?v=1.25"></script>
-<script src="app.js?v=1.25"></script>
+<script src="xml.js?v=1.26"></script>
+<script src="app.js?v=1.26"></script>
 </body>
 </html>
