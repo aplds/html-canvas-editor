@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.30';
+  var VERSION = '1.31';
 
   /* résolu relativement au script (pas à la page) : fiable quel que soit le dossier */
   var INJECT_URL = new URL('inject.js',
@@ -552,21 +552,19 @@
   function layoutComments() {
     if (!el.comments || el.comments.hidden) { return; }
     if (!el.commentsBody || el.commentsBody.hidden) { return; }
-    var stH = el.stage.clientHeight;
     var cards = el.commentsBody.querySelectorAll('.ed-cmt-card, .ed-cmt-empty');
     var items = [];
     Array.prototype.forEach.call(cards, function (card) {
       var id = card.getAttribute('data-cmt') || '';
       var want = id ? anchorStageTop(id) : state.composerTop;
-      if (want == null) { want = 44; }
+      if (want == null) { want = 0; }
       items.push({ card: card, want: want });
     });
     items.sort(function (p, q) { return p.want - q.want; });
-    var y = 44;                    /* sous le bandeau de repli */
+    var y = 0;                     /* haut de colonne, plus de bandeau */
     items.forEach(function (it) {
       var h = it.card.offsetHeight || 60;
-      var top = Math.max(44, Math.min(it.want - 2, stH - h - 5));
-      top = Math.max(top, y);
+      var top = Math.max(it.want - 2, y);
       it.card.style.top = top + 'px';
       y = top + h + 10;
     });
@@ -588,21 +586,21 @@
       else if (cr.bottom > vr.bottom - 8) { el.viewer.scrollTop += (cr.bottom - vr.bottom) + 24; }
     } catch (err) { /* silencieux */ }
   }
-  function commentsActive() {
-    return !!state.renderedHtml && !state.advanced &&
-      (docComments().length > 0 || state.commentsOpen || !!state.composer);
-  }
   function updateCommentsPanel() {
     if (!el.comments) { return; }
-    var layer = commentsActive();
-    if (el.comments.hidden === layer) {
-      el.comments.hidden = !layer;
-      if (layer) { renderComments(); }
+    var show = !!state.renderedHtml && !state.advanced &&
+      (state.commentsOpen || !!state.composer);
+    if (el.comments.hidden === show) {
+      el.comments.hidden = !show;
+      if (show) { renderComments(); }
     }
-    var cards = layer && (state.commentsOpen || !!state.composer);
-    if (el.commentsBody.hidden !== !cards) { el.commentsBody.hidden = !cards; }
-    fitZoom();                  /* la largeur utile change avec les boîtes */
-    if (layer) { layoutSoon(); }
+    if (el.btnComments) {
+      el.btnComments.hidden = !state.renderedHtml || state.advanced;
+      el.btnComments.title = t(show ? 'comments-fold-t' : 'comments-show-t');
+      el.btnComments.setAttribute('aria-pressed', show ? 'true' : 'false');
+    }
+    fitZoom();                  /* la largeur utile change avec la colonne */
+    if (show) { layoutSoon(); }
   }
   function focusThread(id) {
     setTimeout(function () {
@@ -837,9 +835,6 @@
   function renderComments() {
     if (!el.commentsBody) { return; }
     var list = docComments();
-    var open = 0;
-    list.forEach(function (c) { if (!c.closed) { open++; } });
-    el.commentsCount.textContent = list.length ? (open + ' ' + t('cmt-open')) : '';
     el.commentsBody.textContent = '';
     var comp = state.composer;
     if (comp && comp.mode === 'new') {
@@ -2112,7 +2107,7 @@
     el.histVersions = $('ed-hist-versions');
     el.author = $('ed-author');
     el.comments = $('ed-comments'); el.commentsBody = $('ed-comments-body');
-    el.commentsCount = $('ed-comments-count'); el.commentsFold = $('ed-comments-fold');
+    el.btnComments = $('ed-btn-comments');
     /* auteur : personnage de Tintin au premier lancement, mémorisé ensuite */
     state.author = readStore('ed-author') || '';
     if (!state.author) {
@@ -2126,10 +2121,9 @@
       state.author = v;
       store('ed-author', v);
     });
-    el.commentsFold.addEventListener('click', function () {
+    el.btnComments.addEventListener('click', function () {
       state.commentsOpen = !(state.commentsOpen || !!state.composer);
-      state.composer = null;
-      el.commentsFold.title = t(state.commentsOpen ? 'comments-fold-t' : 'comments-show-t');
+      if (!state.commentsOpen) { state.composer = null; }
       updateCommentsPanel();
     });
 
