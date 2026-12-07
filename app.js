@@ -903,7 +903,7 @@
           postToDoc({ kind: 'guides', on: state.guides });   /* repères A4 en aperçu */
           if (docComments().length) { state.commentsOpen = true; }
           sendCommentsSync();    /* ancres des commentaires : les orphelines sont retirees */
-          renderComments();      /* le panneau suit le document charge */
+          updateCommentsPanel();   /* bouton et colonne suivent le document rendu */
           postToDoc({ kind: 'layers-request' });   /* calques du document dès l'ouverture */
           adaptFormat();         /* le format du fichier s'applique ici */
           updateStatus();
