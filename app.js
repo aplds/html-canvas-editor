@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.29';
+  var VERSION = '1.30';
 
   /* résolu relativement au script (pas à la page) : fiable quel que soit le dossier */
   var INJECT_URL = new URL('inject.js',
@@ -531,11 +531,6 @@
     });
     postToDoc({ kind: 'comments-sync', ids: ids, open: open });
   }
-  /* le zoom d'ajustement laisse la place aux boîtes flottantes */
-  function commentsMargin() {
-    return (el.comments && !el.comments.hidden) ? 320 : 0;
-  }
-  /* position dans la scène d'un point interne du document (zoom compris) */
   function stageTopFromDoc(y) {
     if (typeof y !== 'number' || isNaN(y)) { return null; }
     try {
@@ -552,23 +547,10 @@
     } catch (err) { return null; }
   }
   /* boîtes flottantes : chaque fil se colle à la hauteur de son ancre,
-     dans la marge droite du document (pas celle de la fenêtre) ;
-     les collisions se résolvent en cascade */
+     dans la colonne dédiée à droite du canvas ; les collisions
+     se résolvent en cascade */
   function layoutComments() {
     if (!el.comments || el.comments.hidden) { return; }
-    var stR = el.stage.getBoundingClientRect();
-    var fr = null;
-    try { fr = el.frame.getBoundingClientRect(); } catch (err) { fr = null; }
-    var CMT_W = 292, CMT_GAP = 6;   /* largeur de boite, ecart au document */
-    var rightGap = 5;
-    if (fr && fr.width > 0) {
-      /* bord gauche de la boite a CMT_GAP du bord droit du document :
-         right = (stage - document) - largeur - ecart, rabattu au bord
-         de la fenetre si le document deborde (zoom manuel) */
-      rightGap = Math.max(5, Math.round(stR.right - fr.right) - CMT_W - CMT_GAP);
-    }
-    var head = el.comments.querySelector('.ed-panel-head');
-    if (head) { head.style.right = rightGap + 'px'; }
     if (!el.commentsBody || el.commentsBody.hidden) { return; }
     var stH = el.stage.clientHeight;
     var cards = el.commentsBody.querySelectorAll('.ed-cmt-card, .ed-cmt-empty');
@@ -586,7 +568,6 @@
       var top = Math.max(44, Math.min(it.want - 2, stH - h - 5));
       top = Math.max(top, y);
       it.card.style.top = top + 'px';
-      it.card.style.right = rightGap + 'px';
       y = top + h + 10;
     });
   }
@@ -620,7 +601,6 @@
     }
     var cards = layer && (state.commentsOpen || !!state.composer);
     if (el.commentsBody.hidden !== !cards) { el.commentsBody.hidden = !cards; }
-    if (el.viewer) { el.viewer.style.paddingRight = layer ? '320px' : ''; }
     fitZoom();                  /* la largeur utile change avec les boîtes */
     if (layer) { layoutSoon(); }
   }
@@ -1360,7 +1340,7 @@
   }
   function fitZoom() {
     if (!state.autoFit) { return; }
-    var w = el.viewer.clientWidth - 24 - commentsMargin();
+    var w = el.viewer.clientWidth - 24;   /* la colonne reduit deja le viewer */
     setZoom(w / state.pageW, false);
   }
 

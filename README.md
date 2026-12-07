@@ -128,8 +128,9 @@ Visible uniquement en mode avancé.
   mode avancé (géométrie), la barre n'apparaît pas.
 - **Commentaires** (mode texte) : le bouton **Commenter** de la barre de
   sélection ancre le passage choisi (surlignage discret) et ouvre une
-  boîte flottante posée à sa hauteur, collée à la marge droite
-  du document ; les
+  boîte flottante posée à sa hauteur, dans une colonne dédiée
+  à droite du canvas : la feuille se réduit d'autant et n'est jamais
+  recouverte ; les
   réponses s'y empilent en sous-boîtes. Chaque fil peut être clos (avec
   réponse facultative), rouvert ou supprimé ; chaque réponse aussi. Le
   champ **Auteur** en haut de page signe les messages (un personnage de

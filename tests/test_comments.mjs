@@ -191,13 +191,13 @@ function poseAncre(w, id) {
 
 /* 9. cohérence des sources : version, auteur, panneau, suite de tests */
 {
-  assert.ok(appSrc.includes("var VERSION = '1.29';"), 'version 1.29 dans app.js');
+  assert.ok(appSrc.includes("var VERSION = '1.30';"), 'version 1.30 dans app.js');
   assert.ok(appSrc.includes('Capitaine Haddock'), 'personnages de Tintin présents');
-  assert.ok(appSrc.includes('commentsMargin'), 'marge du panneau dans le zoom');
+  assert.ok(!appSrc.includes('commentsMargin'), 'la colonne remplace la marge');
   assert.ok(appSrc.includes("selComment: t('sel-comment')"), 'i18n du bouton Commenter');
   assert.ok(idxSrc.includes('id="ed-author"'), 'champ auteur dans le header');
   assert.ok(idxSrc.includes('id="ed-comments"'), 'panneau commentaires dans la scène');
-  assert.ok(idxSrc.includes('style.css?v=1.29'), 'cache-busting 1.29');
+  assert.ok(idxSrc.includes('style.css?v=1.30'), 'cache-busting 1.30');
   assert.ok(cssSrc.includes('.ed-cmt-llm'), 'teinte des commentaires llm');
   assert.ok(cssSrc.includes('#ed-author-wrap'), 'style du champ auteur');
   assert.ok(pkgSrc.includes('tests/test_comments.mjs'), 'suite : test_comments branché');
@@ -207,8 +207,7 @@ assert.ok(appSrc.includes('reopenComment'), 'rouverture dun fil');
 assert.ok(appSrc.includes('deleteComment'), 'suppression dun fil');
 assert.ok(cssSrc.includes('.ed-cmt-card'), 'boîte flottante stylée');
 assert.ok(cssSrc.includes('.ed-cmt-sub'), 'sous-boîtes empilées stylées');
-assert.ok(appSrc.includes('fr.right'), 'alignement sur la marge droite du document');
-assert.ok(appSrc.includes('CMT_GAP'), 'bord gauche de la boite cale sur le document');
+assert.ok(cssSrc.includes('width: 320px'), 'colonne dediee de 320 px a droite');
 }
 
 console.log('OK — 9 groupes de tests commentaires passés.');
