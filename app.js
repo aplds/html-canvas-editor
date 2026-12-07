@@ -547,6 +547,7 @@
   function openComposer(mode, id) {
     state.composer = { mode: mode, id: id || '', text: '' };
     state.commentsOpen = true;
+    renderComments();
     updateCommentsPanel();
     var ta = el.commentsBody.querySelector('.ed-cmt-composer textarea');
     if (ta) { try { ta.focus(); } catch (err) { /* silencieux */ } }
