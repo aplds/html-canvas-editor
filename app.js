@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.27';
+  var VERSION = '1.28';
 
   /* résolu relativement au script (pas à la page) : fiable quel que soit le dossier */
   var INJECT_URL = new URL('inject.js',
@@ -533,7 +533,7 @@
   }
   /* le zoom d'ajustement laisse la place aux boîtes flottantes */
   function commentsMargin() {
-    return (el.comments && !el.comments.hidden) ? 300 : 0;
+    return (el.comments && !el.comments.hidden) ? 320 : 0;
   }
   /* position dans la scène d'un point interne du document (zoom compris) */
   function stageTopFromDoc(y) {
@@ -552,9 +552,20 @@
     } catch (err) { return null; }
   }
   /* boîtes flottantes : chaque fil se colle à la hauteur de son ancre,
-     à droite de la feuille ; les collisions se résolvent en cascade */
+     dans la marge droite du document (pas celle de la fenêtre) ;
+     les collisions se résolvent en cascade */
   function layoutComments() {
-    if (!el.commentsBody || el.comments.hidden || el.commentsBody.hidden) { return; }
+    if (!el.comments || el.comments.hidden) { return; }
+    var stR = el.stage.getBoundingClientRect();
+    var fr = null;
+    try { fr = el.frame.getBoundingClientRect(); } catch (err) { fr = null; }
+    var rightGap = 5;
+    if (fr && fr.width > 0) {
+      rightGap = Math.max(5, Math.round(stR.right - fr.right) + 6);
+    }
+    var head = el.comments.querySelector('.ed-panel-head');
+    if (head) { head.style.right = rightGap + 'px'; }
+    if (!el.commentsBody || el.commentsBody.hidden) { return; }
     var stH = el.stage.clientHeight;
     var cards = el.commentsBody.querySelectorAll('.ed-cmt-card, .ed-cmt-empty');
     var items = [];
@@ -571,6 +582,7 @@
       var top = Math.max(44, Math.min(it.want - 2, stH - h - 5));
       top = Math.max(top, y);
       it.card.style.top = top + 'px';
+      it.card.style.right = rightGap + 'px';
       y = top + h + 10;
     });
   }
@@ -604,7 +616,7 @@
     }
     var cards = layer && (state.commentsOpen || !!state.composer);
     if (el.commentsBody.hidden !== !cards) { el.commentsBody.hidden = !cards; }
-    if (el.viewer) { el.viewer.style.paddingRight = layer ? '300px' : ''; }
+    if (el.viewer) { el.viewer.style.paddingRight = layer ? '320px' : ''; }
     fitZoom();                  /* la largeur utile change avec les boîtes */
     if (layer) { layoutSoon(); }
   }

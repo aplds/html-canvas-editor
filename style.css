@@ -481,7 +481,7 @@ body.ed-dark .ed-cmt-llm { background: #232642; border-color: #39406b; }
   display: block; pointer-events: none;
 }
 #ed-comments > .ed-panel-head {
-  position: absolute; top: 5px; right: 5px; z-index: 1;
+  position: absolute; top: 5px; right: 320px; z-index: 1;
   pointer-events: auto;
   border: 1px solid var(--line); border-radius: 999px;
   box-shadow: 0 2px 10px rgba(0,0,0,.12);
@@ -490,7 +490,7 @@ body.ed-dark .ed-cmt-llm { background: #232642; border-color: #39406b; }
 #ed-comments-body { display: block; padding: 0; overflow: visible; }
 #ed-comments-body > * { pointer-events: auto; }
 .ed-cmt-card {
-  position: absolute; right: 5px; width: 292px;
+  position: absolute; right: 320px; width: 292px;
   display: flex; flex-direction: column; gap: 6px;
 }
 .ed-cmt-main {
@@ -514,7 +514,7 @@ body.ed-dark .ed-cmt-llm { background: #232642; border-color: #39406b; }
 .ed-cmt-del:hover { color: var(--warning); }
 .ed-cmt-closed .ed-cmt-main { opacity: .62; }
 .ed-cmt-empty {
-  position: absolute; top: 44px; right: 5px; width: 292px;
+  position: absolute; top: 44px; right: 320px; width: 292px;
   text-align: left; margin: 0;
   background: var(--panel); border: 1px dashed var(--line);
   border-radius: var(--radius); padding: 8px 10px;
