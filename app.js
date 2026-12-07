@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.31';
+  var VERSION = '1.32';
 
   /* résolu relativement au script (pas à la page) : fiable quel que soit le dossier */
   var INJECT_URL = new URL('inject.js',
@@ -557,11 +557,12 @@
     Array.prototype.forEach.call(cards, function (card) {
       var id = card.getAttribute('data-cmt') || '';
       var want = id ? anchorStageTop(id) : state.composerTop;
-      if (want == null) { want = 0; }
+      if (want == null) { want = 8; }
       items.push({ card: card, want: want });
     });
     items.sort(function (p, q) { return p.want - q.want; });
-    var y = 0;                     /* haut de colonne, plus de bandeau */
+    var y = -Infinity;             /* une carte dont l'ancre a defile hors vue monte avec elle, */
+                                    /* clippee par la colonne : jamais rabattue en haut */
     items.forEach(function (it) {
       var h = it.card.offsetHeight || 60;
       var top = Math.max(it.want - 2, y);
