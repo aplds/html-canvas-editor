@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.26';
+  var VERSION = '1.27';
 
   /* résolu relativement au script (pas à la page) : fiable quel que soit le dossier */
   var INJECT_URL = new URL('inject.js',
@@ -57,6 +57,10 @@
       'cmt-send': 'Commenter',
       'cmt-reply': 'Répondre',
       'cmt-close': 'Clore',
+      'cmt-reopen': 'Rouvrir',
+      'cmt-del': 'Supprimer',
+      'cmt-del-reply-t': 'Supprimer la réponse',
+      'comments-show-t': 'Afficher les commentaires',
       'cmt-cancel': 'Annuler',
       'cmt-closed': 'Clos',
       'cmt-ai': 'IA',
@@ -229,6 +233,10 @@
       'cmt-send': 'Comment',
       'cmt-reply': 'Reply',
       'cmt-close': 'Resolve',
+      'cmt-reopen': 'Reopen',
+      'cmt-del': 'Delete',
+      'cmt-del-reply-t': 'Delete reply',
+      'comments-show-t': 'Show comments',
       'cmt-cancel': 'Cancel',
       'cmt-closed': 'Resolved',
       'cmt-ai': 'AI',
@@ -523,30 +531,97 @@
     });
     postToDoc({ kind: 'comments-sync', ids: ids, open: open });
   }
-  /* le panneau mange de la place : le zoom d'ajustement en tient compte */
+  /* le zoom d'ajustement laisse la place aux boîtes flottantes */
   function commentsMargin() {
-    return (el.comments && !el.comments.hidden) ? 312 : 0;
+    return (el.comments && !el.comments.hidden) ? 300 : 0;
+  }
+  /* position dans la scène d'un point interne du document (zoom compris) */
+  function stageTopFromDoc(y) {
+    if (typeof y !== 'number' || isNaN(y)) { return null; }
+    try {
+      var fr = el.frame.getBoundingClientRect();
+      var st = el.stage.getBoundingClientRect();
+      return (fr.top - st.top) + y * (state.zoom || 1);
+    } catch (err) { return null; }
+  }
+  function anchorStageTop(id) {
+    try {
+      var sp = el.frame.contentDocument.querySelector('[data-ed-c="' + id + '"]');
+      if (!sp) { return null; }
+      return stageTopFromDoc(sp.getBoundingClientRect().top);
+    } catch (err) { return null; }
+  }
+  /* boîtes flottantes : chaque fil se colle à la hauteur de son ancre,
+     à droite de la feuille ; les collisions se résolvent en cascade */
+  function layoutComments() {
+    if (!el.commentsBody || el.comments.hidden || el.commentsBody.hidden) { return; }
+    var stH = el.stage.clientHeight;
+    var cards = el.commentsBody.querySelectorAll('.ed-cmt-card, .ed-cmt-empty');
+    var items = [];
+    Array.prototype.forEach.call(cards, function (card) {
+      var id = card.getAttribute('data-cmt') || '';
+      var want = id ? anchorStageTop(id) : state.composerTop;
+      if (want == null) { want = 44; }
+      items.push({ card: card, want: want });
+    });
+    items.sort(function (p, q) { return p.want - q.want; });
+    var y = 44;                    /* sous le bandeau de repli */
+    items.forEach(function (it) {
+      var h = it.card.offsetHeight || 60;
+      var top = Math.max(44, Math.min(it.want - 2, stH - h - 5));
+      top = Math.max(top, y);
+      it.card.style.top = top + 'px';
+      y = top + h + 10;
+    });
+  }
+  var layoutPending = false;
+  function layoutSoon() {
+    if (layoutPending) { return; }
+    layoutPending = true;
+    (window.requestAnimationFrame || function (f) { setTimeout(f, 16); })(function () {
+      layoutPending = false;
+      layoutComments();
+    });
+  }
+  function scrollCardIntoView(n) {
+    try {
+      var vr = el.viewer.getBoundingClientRect();
+      var cr = n.getBoundingClientRect();
+      if (cr.top < vr.top + 8) { el.viewer.scrollTop -= (vr.top - cr.top) + 24; }
+      else if (cr.bottom > vr.bottom - 8) { el.viewer.scrollTop += (cr.bottom - vr.bottom) + 24; }
+    } catch (err) { /* silencieux */ }
+  }
+  function commentsActive() {
+    return !!state.renderedHtml && !state.advanced &&
+      (docComments().length > 0 || state.commentsOpen || !!state.composer);
   }
   function updateCommentsPanel() {
     if (!el.comments) { return; }
-    var show = !!state.renderedHtml && !state.advanced &&
-      (state.commentsOpen || !!state.composer);
-    if (el.comments.hidden === show) {
-      el.comments.hidden = !show;
-      if (show) { renderComments(); }
-      fitZoom();                  /* la largeur utile change avec le panneau */
+    var layer = commentsActive();
+    if (el.comments.hidden === layer) {
+      el.comments.hidden = !layer;
+      if (layer) { renderComments(); }
     }
+    var cards = layer && (state.commentsOpen || !!state.composer);
+    if (el.commentsBody.hidden !== !cards) { el.commentsBody.hidden = !cards; }
+    if (el.viewer) { el.viewer.style.paddingRight = layer ? '300px' : ''; }
+    fitZoom();                  /* la largeur utile change avec les boîtes */
+    if (layer) { layoutSoon(); }
   }
   function focusThread(id) {
-    var n = el.commentsBody.querySelector('[data-cmt="' + id + '"]');
-    if (!n) { return; }
-    try { n.scrollIntoView({ block: 'center' }); } catch (err) { /* silencieux */ }
-    n.classList.add('ed-cmt-flash');
-    setTimeout(function () { n.classList.remove('ed-cmt-flash'); }, 1600);
+    setTimeout(function () {
+      layoutComments();
+      var n = el.commentsBody.querySelector('[data-cmt="' + id + '"]');
+      if (!n) { return; }
+      scrollCardIntoView(n);
+      n.classList.add('ed-cmt-flash');
+      setTimeout(function () { n.classList.remove('ed-cmt-flash'); }, 1600);
+    }, 80);
   }
   function openComposer(mode, id) {
     state.composer = { mode: mode, id: id || '', text: '' };
     state.commentsOpen = true;
+    if (mode !== 'new') { state.composerTop = null; }
     renderComments();
     updateCommentsPanel();
     var ta = el.commentsBody.querySelector('.ed-cmt-composer textarea');
@@ -554,6 +629,7 @@
   }
   function cancelComposer() {
     state.composer = null;
+    state.composerTop = null;
     renderComments();
     updateCommentsPanel();
   }
@@ -561,7 +637,7 @@
     var c = state.composer;
     if (!c) { return; }
     var val = (c.text || '').trim();
-    if (!val) { cancelComposer(); return; }
+    if (!val && c.mode !== 'close') { cancelComposer(); return; }
     if (c.mode === 'new') {
       /* l'ancre est posée par le module du document ; la suite arrive
          par le message comment-anchored (asynchrone) */
@@ -571,27 +647,50 @@
     }
     var cm = docComments().filter(function (x) { return x.id === c.id; })[0];
     if (cm) {
-      var rep = {
-        id: nextCommentId(), author: authorName(), role: 'human',
-        created: new Date().toISOString(), text: val
-      };
-      cm.replies = cm.replies || [];
       if (c.mode === 'close') {
-        rep.closing = true;
-        cm.closed = true;
-        cm.replies.push(rep);
+        cm.closed = true;         /* clôturer sans laisser de réponse est permis */
+        if (val) {
+          cm.replies = cm.replies || [];
+          cm.replies.push({
+            id: nextCommentId(), author: authorName(), role: 'human',
+            created: new Date().toISOString(), text: val, closing: true
+          });
+        }
       } else {
-        cm.replies.push(rep);
+        cm.replies = cm.replies || [];
+        cm.replies.push({
+          id: nextCommentId(), author: authorName(), role: 'human',
+          created: new Date().toISOString(), text: val
+        });
       }
     }
     state.composer = null;
+    state.composerTop = null;
     afterCommentsChange();
   }
   function afterCommentsChange() {
+    if (docComments().length) { state.commentsOpen = true; }
     renderComments();
     sendCommentsSync();
     markDirty();
     autoSaveSoon();
+    updateCommentsPanel();
+  }
+  function reopenComment(id) {
+    var cm = docComments().filter(function (x) { return x.id === id; })[0];
+    if (cm) { cm.closed = false; }
+    afterCommentsChange();
+  }
+  function deleteComment(id) {
+    state.hist.comments = docComments().filter(function (x) { return x.id !== id; });
+    afterCommentsChange();       /* comments-sync retire l'ancre orpheline */
+  }
+  function deleteReply(id, rid) {
+    var cm = docComments().filter(function (x) { return x.id === id; })[0];
+    if (cm && cm.replies) {
+      cm.replies = cm.replies.filter(function (r) { return r.id !== rid; });
+    }
+    afterCommentsChange();
   }
   function onAnchored(d) {
     var p = state.pendingComment;
@@ -608,6 +707,7 @@
       text: p.text, replies: []
     });
     state.composer = null;
+    state.composerTop = null;
     afterCommentsChange();
     focusThread(p.id);
   }
@@ -673,53 +773,70 @@
     box.appendChild(acts);
     return box;
   }
+  /* un fil = une boîte flottante : boîte principale ancrée au passage,
+     sous-boîtes empilées dessous pour chaque réponse */
   function threadNode(c) {
-    var box = document.createElement('div');
-    box.className = 'ed-cmt' + ((c.role || 'human') === 'llm' ? ' ed-cmt-llm' : '') +
-      (c.closed ? ' ed-cmt-closed' : '');
-    box.setAttribute('data-cmt', c.id);
+    var card = document.createElement('div');
+    card.className = 'ed-cmt-card' + (c.closed ? ' ed-cmt-closed' : '');
+    card.setAttribute('data-cmt', c.id);
+    var main = document.createElement('div');
+    main.className = 'ed-cmt-main' + ((c.role || 'human') === 'llm' ? ' ed-cmt-llm' : '');
     var head = headNode(c, false);
-    head.addEventListener('click', function () { postToDoc({ kind: 'comment-focus', id: c.id }); });
-    box.appendChild(head);
+    head.addEventListener('click', function () {
+      postToDoc({ kind: 'comment-focus', id: c.id });
+      focusThread(c.id);
+    });
+    main.appendChild(head);
     var tx = document.createElement('div');
     tx.className = 'ed-cmt-text';
     tx.textContent = c.text || '';
-    box.appendChild(tx);
+    main.appendChild(tx);
+    card.appendChild(main);
     (c.replies || []).forEach(function (r) {
-      var rp = document.createElement('div');
-      rp.className = 'ed-cmt-reply' + ((r.role || 'human') === 'llm' ? ' ed-cmt-llm' : '');
-      rp.appendChild(headNode(r, true));
+      var sub = document.createElement('div');
+      sub.className = 'ed-cmt-sub' + ((r.role || 'human') === 'llm' ? ' ed-cmt-llm' : '');
+      sub.appendChild(headNode(r, true));
+      var del = document.createElement('button');
+      del.className = 'ed-cmt-del';
+      del.title = t('cmt-del-reply-t');
+      del.textContent = String.fromCharCode(215);     /* × */
+      del.addEventListener('click', function () { deleteReply(c.id, r.id); });
+      sub.appendChild(del);
       var rt = document.createElement('div');
       rt.className = 'ed-cmt-text';
       rt.textContent = r.text || '';
-      rp.appendChild(rt);
-      box.appendChild(rp);
+      sub.appendChild(rt);
+      card.appendChild(sub);
     });
     if (!anchorExists(c.id)) {
       var note = document.createElement('div');
       note.className = 'ed-cmt-note';
       note.textContent = t('cmt-no-anchor');
-      box.appendChild(note);
+      card.appendChild(note);
     }
     var comp = state.composer;
     if (comp && (comp.mode === 'reply' || comp.mode === 'close') && comp.id === c.id) {
-      box.appendChild(composerNode(comp));
-    } else if (!c.closed) {
+      card.appendChild(composerNode(comp));
+    } else {
       var acts = document.createElement('div');
       acts.className = 'ed-cmt-actions';
-      var rb = document.createElement('button');
-      rb.className = 'ed-btn';
-      rb.textContent = t('cmt-reply');
-      rb.addEventListener('click', function () { openComposer('reply', c.id); });
-      var cb = document.createElement('button');
-      cb.className = 'ed-btn';
-      cb.textContent = t('cmt-close');
-      cb.addEventListener('click', function () { openComposer('close', c.id); });
-      acts.appendChild(rb);
-      acts.appendChild(cb);
-      box.appendChild(acts);
+      var mkBtn = function (label, fn, primary) {
+        var b = document.createElement('button');
+        b.className = 'ed-btn' + (primary ? ' ed-primary' : '');
+        b.textContent = label;
+        b.addEventListener('click', fn);
+        return b;
+      };
+      if (c.closed) {
+        acts.appendChild(mkBtn(t('cmt-reopen'), function () { reopenComment(c.id); }));
+      } else {
+        acts.appendChild(mkBtn(t('cmt-reply'), function () { openComposer('reply', c.id); }));
+        acts.appendChild(mkBtn(t('cmt-close'), function () { openComposer('close', c.id); }));
+      }
+      acts.appendChild(mkBtn(t('cmt-del'), function () { deleteComment(c.id); }));
+      card.appendChild(acts);
     }
-    return box;
+    return card;
   }
   function renderComments() {
     if (!el.commentsBody) { return; }
@@ -729,15 +846,22 @@
     el.commentsCount.textContent = list.length ? (open + ' ' + t('cmt-open')) : '';
     el.commentsBody.textContent = '';
     var comp = state.composer;
-    if (comp && comp.mode === 'new') { el.commentsBody.appendChild(composerNode(comp)); }
+    if (comp && comp.mode === 'new') {
+      var cc = document.createElement('div');
+      cc.className = 'ed-cmt-card';
+      cc.appendChild(composerNode(comp));
+      el.commentsBody.appendChild(cc);
+    }
     if (!list.length && !comp) {
       var e = document.createElement('p');
       e.className = 'ed-cmt-empty';
       e.textContent = t('comments-empty');
       el.commentsBody.appendChild(e);
+      layoutSoon();
       return;
     }
     list.forEach(function (c) { el.commentsBody.appendChild(threadNode(c)); });
+    layoutSoon();
   }
 
   /* ---------- rendu ---------- */
@@ -786,6 +910,7 @@
           sendInjectI18n();       /* menu contextuel et noms amicaux suivent la langue */
           sendDocPalette();      /* palette de surbrillance de la barre de s\u00e9lection */
           postToDoc({ kind: 'guides', on: state.guides });   /* repères A4 en aperçu */
+          if (docComments().length) { state.commentsOpen = true; }
           sendCommentsSync();    /* ancres des commentaires : les orphelines sont retirees */
           renderComments();      /* le panneau suit le document charge */
           postToDoc({ kind: 'layers-request' });   /* calques du document dès l'ouverture */
@@ -1093,6 +1218,7 @@
     state.commentsOpen = false;
     state.composer = null;
     state.pendingComment = null;
+    state.composerTop = null;
     updateCommentsPanel();
     updatePanels();               /* plus de document : panneaux cachés */
     updateResumeBar();           /* le brouillon local reste rouvrable */
@@ -1214,6 +1340,7 @@
     el.wrap.style.height = Math.round(el.frame.offsetHeight * state.zoom + rOff) + 'px';
     el.zoomLabel.textContent = Math.round(state.zoom * 100) + '%';
     applyOverlays();
+    if (el.comments && !el.comments.hidden) { layoutSoon(); }
   }
   function fitZoom() {
     if (!state.autoFit) { return; }
@@ -1955,6 +2082,7 @@
   function init() {
     log('v' + VERSION, 'demarrage');
     el.frame = $('ed-frame'); el.wrap = $('ed-frame-wrap');
+    el.stage = $('ed-stage');
     /* surcouches d'aperçu : règles graduées et grille de cadrillage */
     el.rulerX = document.createElement('div'); el.rulerX.id = 'ed-ruler-x'; el.rulerX.className = 'ed-ruler';
     el.rulerY = document.createElement('div'); el.rulerY.id = 'ed-ruler-y'; el.rulerY.className = 'ed-ruler';
@@ -1965,6 +2093,7 @@
       el.wrap.appendChild(d);
     });
     el.viewer = $('ed-viewer'); el.empty = $('ed-empty');
+    el.viewer.addEventListener('scroll', layoutSoon);
     el.docname = $('ed-docname'); el.status = $('ed-status');
     el.saveDot = $('ed-save-dot'); el.zoomLabel = $('ed-zoom-label');
     el.btnAdv = $('ed-btn-adv'); el.btnDark = $('ed-btn-dark'); el.btnLang = $('ed-btn-lang');
@@ -2002,8 +2131,9 @@
       store('ed-author', v);
     });
     el.commentsFold.addEventListener('click', function () {
-      state.commentsOpen = false;
+      state.commentsOpen = !(state.commentsOpen || !!state.composer);
       state.composer = null;
+      el.commentsFold.title = t(state.commentsOpen ? 'comments-fold-t' : 'comments-show-t');
       updateCommentsPanel();
     });
 
@@ -2276,11 +2406,12 @@
       }
       else if (m.kind === 'grouped') { toast(t('grouped')); }
       else if (m.kind === 'ungrouped') { toast(t('ungrouped')); }
-      else if (m.kind === 'comment-request') { openComposer('new', ''); }
+      else if (m.kind === 'comment-request') { state.composerTop = stageTopFromDoc(d && d.top); openComposer('new', ''); }
       else if (m.kind === 'comment-anchored') { onAnchored(d); }
       else if (m.kind === 'comment-click') {
         state.commentsOpen = true;
         updateCommentsPanel();
+        postToDoc({ kind: 'comment-focus', id: d.id });
         focusThread(d.id);
       }
     });

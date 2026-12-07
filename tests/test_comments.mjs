@@ -102,6 +102,7 @@ function poseAncre(w, id) {
   assert.equal(btn.title, 'Commenter', 'libellé par défaut');
   btn.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
   assert.ok(posted.some(m => m && m.kind === 'comment-request'), 'comment-request envoyé au parent');
+  assert.ok(posted.some(m => m && m.data && ('top' in m.data)), 'hauteur de la sélection transmise');
   assert.equal(w.LD.selbar.visible(), false, 'barre masquée après le clic');
 }
 
@@ -190,16 +191,22 @@ function poseAncre(w, id) {
 
 /* 9. cohérence des sources : version, auteur, panneau, suite de tests */
 {
-  assert.ok(appSrc.includes("var VERSION = '1.26';"), 'version 1.26 dans app.js');
+  assert.ok(appSrc.includes("var VERSION = '1.27';"), 'version 1.27 dans app.js');
   assert.ok(appSrc.includes('Capitaine Haddock'), 'personnages de Tintin présents');
   assert.ok(appSrc.includes('commentsMargin'), 'marge du panneau dans le zoom');
   assert.ok(appSrc.includes("selComment: t('sel-comment')"), 'i18n du bouton Commenter');
   assert.ok(idxSrc.includes('id="ed-author"'), 'champ auteur dans le header');
   assert.ok(idxSrc.includes('id="ed-comments"'), 'panneau commentaires dans la scène');
-  assert.ok(idxSrc.includes('style.css?v=1.26'), 'cache-busting 1.26');
+  assert.ok(idxSrc.includes('style.css?v=1.27'), 'cache-busting 1.27');
   assert.ok(cssSrc.includes('.ed-cmt-llm'), 'teinte des commentaires llm');
   assert.ok(cssSrc.includes('#ed-author-wrap'), 'style du champ auteur');
   assert.ok(pkgSrc.includes('tests/test_comments.mjs'), 'suite : test_comments branché');
+assert.ok(appSrc.includes('cmt-reopen'), 'libellé rouvrir présent');
+assert.ok(appSrc.includes("c.mode !== 'close'"), 'clôture sans réponse permise');
+assert.ok(appSrc.includes('reopenComment'), 'rouverture dun fil');
+assert.ok(appSrc.includes('deleteComment'), 'suppression dun fil');
+assert.ok(cssSrc.includes('.ed-cmt-card'), 'boîte flottante stylée');
+assert.ok(cssSrc.includes('.ed-cmt-sub'), 'sous-boîtes empilées stylées');
 }
 
 console.log('OK — 9 groupes de tests commentaires passés.');

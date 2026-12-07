@@ -473,3 +473,50 @@ body.ed-dark .ed-cmt-llm { background: #232642; border-color: #39406b; }
 }
 .ed-cmt-composer textarea:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .ed-cmt-composer .ed-cmt-actions { margin-top: 0; }
+
+/* ---- commentaires : boites flottantes ancrees au passage (v1.27) ---- */
+#ed-comments {
+  top: 0; right: 0; bottom: 0; left: 0; width: auto;
+  background: transparent; border: 0; box-shadow: none;
+  display: block; pointer-events: none;
+}
+#ed-comments > .ed-panel-head {
+  position: absolute; top: 5px; right: 5px; z-index: 1;
+  pointer-events: auto;
+  border: 1px solid var(--line); border-radius: 999px;
+  box-shadow: 0 2px 10px rgba(0,0,0,.12);
+  padding: 4px 6px 4px 12px;
+}
+#ed-comments-body { display: block; padding: 0; overflow: visible; }
+#ed-comments-body > * { pointer-events: auto; }
+.ed-cmt-card {
+  position: absolute; right: 5px; width: 292px;
+  display: flex; flex-direction: column; gap: 6px;
+}
+.ed-cmt-main {
+  background: var(--panel); border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius); padding: 8px 10px;
+  box-shadow: 0 4px 14px rgba(0,0,0,.13);
+}
+.ed-cmt-sub {
+  background: var(--panel); border: 1px solid var(--line);
+  border-left: 3px solid var(--line);
+  border-radius: var(--radius); padding: 6px 9px; margin-left: 18px;
+  box-shadow: 0 2px 8px rgba(0,0,0,.10);
+}
+.ed-cmt-sub .ed-cmt-text { margin: 4px 0 0; font-size: 12px; }
+.ed-cmt-sub .ed-cmt-head { font-size: 11px; }
+.ed-cmt-del {
+  border: 0; background: none; color: var(--muted); cursor: pointer;
+  font-size: 13px; line-height: 1; padding: 0 2px; margin-left: 4px;
+}
+.ed-cmt-del:hover { color: var(--warning); }
+.ed-cmt-closed .ed-cmt-main { opacity: .62; }
+.ed-cmt-empty {
+  position: absolute; top: 44px; right: 5px; width: 292px;
+  text-align: left; margin: 0;
+  background: var(--panel); border: 1px dashed var(--line);
+  border-radius: var(--radius); padding: 8px 10px;
+  box-shadow: 0 2px 8px rgba(0,0,0,.08);
+}

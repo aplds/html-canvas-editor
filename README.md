@@ -127,16 +127,19 @@ Visible uniquement en mode avancé.
   exporté, Ctrl+B/I/U suivent le même chemin, Échap masque la barre ; en
   mode avancé (géométrie), la barre n'apparaît pas.
 - **Commentaires** (mode texte) : le bouton **Commenter** de la barre de
-  sélection surligne le passage choisi et ouvre un panneau de discussion
-  à droite de la feuille : rédaction, réponses en fil, clôture avec
-  réponse facultative, compteur de fils ouverts. Le champ **Auteur** en
-  haut de page signe les messages (un personnage de Tintin par défaut,
-  mémorisé entre les sessions). Tout le fil part dans le fichier .xml
-  (bloc « comments », cf. docs/format-xml.md) : les agents IA peuvent
-  lire les commentaires, y répondre et clore ceux qu'ils traitent, comme
-  des tickets ; un commentaire posé par un agent (role="llm") est affiché
-  sans auteur, dans une teinte distincte. Cliquer un passage commenté
-  ouvre son fil ; les commentaires ne sont pas visibles en mode avancé.
+  sélection ancre le passage choisi (surlignage discret) et ouvre une
+  boîte flottante posée à sa hauteur, à droite de la feuille ; les
+  réponses s'y empilent en sous-boîtes. Chaque fil peut être clos (avec
+  réponse facultative), rouvert ou supprimé ; chaque réponse aussi. Le
+  champ **Auteur** en haut de page signe les messages (un personnage de
+  Tintin par défaut, mémorisé entre les sessions). Tout le fil part
+  dans le fichier .xml (bloc « comments », cf. docs/format-xml.md) :
+  les agents IA peuvent lire les commentaires, y répondre et clore
+  ceux qu'ils traitent, comme des tickets ; un commentaire posé par un
+  agent (role="llm") est affiché sans auteur, dans une teinte distincte.
+  Cliquer un passage commenté ouvre son fil ; les commentaires ne sont
+  pas visibles en mode avancé.
+
 - **Calques** (panneau droit) : les éléments posés et les filigranes
   `svg.forme-agro` sont listés — masquer/afficher (un calque masqué
   n'imprime pas mais reste dans le fichier), sélectionner (clic),

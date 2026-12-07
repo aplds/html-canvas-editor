@@ -2302,7 +2302,10 @@
     try { cmtSavedRange = sel.getRangeAt(0).cloneRange(); }
     catch (err) { cmtSavedRange = null; }
     hideSelBar();
-    notify('comment-request', {});
+    var cTop = null;
+    try { cTop = sel.getRangeAt(0).getBoundingClientRect().top; } catch (err) { cTop = null; }
+    if (isNaN(cTop)) { cTop = null; }
+    notify('comment-request', { top: cTop });
   }
 
   function wrapCommentAnchor(id) {
