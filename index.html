@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Canvas Studio</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=1.30">
+<link rel="stylesheet" href="style.css?v=1.31">
 </head>
 <body>
 
@@ -37,6 +37,7 @@
     <label id="ed-author-wrap" data-i18n-title="author-t" title="Auteur des commentaires">
       <span id="ed-author-ico">&#128172;</span><input type="text" id="ed-author" maxlength="40" autocomplete="off" spellcheck="false" placeholder="Auteur">
     </label>
+    <button class="ed-btn ed-zoom" id="ed-btn-comments" data-i18n-title="comments-fold-t" title="Masquer les commentaires">&#128172;</button>
     <button class="ed-btn ed-zoom" id="ed-btn-dark" data-i18n-title="btn-dark-t" title="Basculer le mode sombre">&#127769;</button>
     <button class="ed-btn ed-zoom" id="ed-btn-lang" data-i18n-title="btn-lang-t" title="Changer la langue de l'interface (FR/EN)">FR</button>
   </div>
@@ -98,7 +99,6 @@
     <div id="ed-tree-list" class="ed-panel-body"></div>
   </aside>
   <aside id="ed-comments" hidden>
-    <div class="ed-panel-head"><strong data-i18n="comments-title">Commentaires</strong><span style="display:flex;align-items:center;gap:6px"><span id="ed-comments-count"></span><button class="ed-btn ed-panel-fold" id="ed-comments-fold" data-i18n-title="comments-fold-t" title="Masquer les commentaires">&#215;</button></span></div>
     <div id="ed-comments-body" class="ed-panel-body"></div>
   </aside>
   <button id="ed-lib-open" class="ed-open-strip" hidden data-i18n-title="lib-open-t" title="Afficher les &eacute;l&eacute;ments">&#8249;</button>
@@ -119,7 +119,7 @@
 <div id="ed-toasts"></div>
 <footer id="ed-status-bar"><span id="ed-status">Pr&ecirc;t.</span></footer>
 
-<script src="xml.js?v=1.30"></script>
-<script src="app.js?v=1.30"></script>
+<script src="xml.js?v=1.31"></script>
+<script src="app.js?v=1.31"></script>
 </body>
 </html>

@@ -541,3 +541,6 @@ body.ed-dark .ed-cmt-llm { background: #232642; border-color: #39406b; }
 }
 .ed-cmt-card { left: 8px; right: 8px; width: auto; }
 .ed-cmt-empty { top: 44px; left: 8px; right: 8px; width: auto; }
+
+/* v1.31 : plus d'en-tete dans la colonne, le message vide remonte */
+.ed-cmt-empty { top: 8px; }
