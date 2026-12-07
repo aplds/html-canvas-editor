@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.25';
+  var VERSION = '1.26';
 
   /* résolu relativement au script (pas à la page) : fiable quel que soit le dossier */
   var INJECT_URL = new URL('inject.js',
@@ -46,6 +46,23 @@
       'sel-strike': 'Barr\u00e9',
       'sel-highlight': 'Surbrillance',
       'sel-hl-off': 'Retirer la surbrillance',
+      'author-t': 'Auteur des commentaires',
+      'comments-title': 'Commentaires',
+      'comments-fold-t': 'Masquer les commentaires',
+      'comments-empty': 'Aucun commentaire pour le moment.',
+      'sel-comment': 'Commenter',
+      'cmt-new-ph': 'Votre commentaire…',
+      'cmt-reply-ph': 'Votre réponse…',
+      'cmt-close-ph': 'Réponse de clôture (facultative)…',
+      'cmt-send': 'Commenter',
+      'cmt-reply': 'Répondre',
+      'cmt-close': 'Clore',
+      'cmt-cancel': 'Annuler',
+      'cmt-closed': 'Clos',
+      'cmt-ai': 'IA',
+      'cmt-open': 'ouvert(s)',
+      'cmt-no-anchor': 'ancre introuvable dans le document',
+      'cmt-lost': 'La sélection a été perdue : sélectionnez le texte puis commentez à nouveau.',
       'lib-hint': 'Glissez un \u00e9l\u00e9ment vers le document pour l\u2019ins\u00e9rer.',
       'panel-fold-t': 'Replier ce panneau',
       'panel-resize-t': 'Redimensionner ce panneau',
@@ -201,6 +218,23 @@
       'sel-strike': 'Strikethrough',
       'sel-highlight': 'Highlight',
       'sel-hl-off': 'Remove highlight',
+      'author-t': 'Comment author',
+      'comments-title': 'Comments',
+      'comments-fold-t': 'Hide comments',
+      'comments-empty': 'No comments yet.',
+      'sel-comment': 'Comment',
+      'cmt-new-ph': 'Your comment…',
+      'cmt-reply-ph': 'Your reply…',
+      'cmt-close-ph': 'Closing reply (optional)…',
+      'cmt-send': 'Comment',
+      'cmt-reply': 'Reply',
+      'cmt-close': 'Resolve',
+      'cmt-cancel': 'Cancel',
+      'cmt-closed': 'Resolved',
+      'cmt-ai': 'AI',
+      'cmt-open': 'open',
+      'cmt-no-anchor': 'anchor not found in the document',
+      'cmt-lost': 'The selection was lost: select the text and comment again.',
       'lib-hint': 'Drag an element onto the document to insert it.',
       'panel-fold-t': 'Collapse this panel',
       'panel-resize-t': 'Resize this panel',
@@ -404,6 +438,10 @@
     libOpen: true, treeOpen: true,   /* panneaux latéraux dépliés */
     hist: null,                  /* mod\u00E8le CanvasXML : versions, branches, assets */
     histView: '',                /* branche affich\u00E9e dans la modale Historique */
+    author: '',                  /* auteur affiché sur les nouveaux commentaires */
+    commentsOpen: false,         /* panneau des commentaires déplié */
+    composer: null,              /* saisie en cours : { mode: new|reply|close, id, text } */
+    pendingComment: null,        /* commentaire en attente d'ancre dans le corps */
     renderedHtml: '',
     pageW: 794, pageH: 1123       /* format courant, adapté au fichier ouvert */
   };
@@ -440,6 +478,267 @@
     try { return localStorage.getItem(key); } catch (e) { return null; }
   }
 
+  /* ---------- auteur des commentaires ---------- */
+
+  /* personnage de l'univers de Tintin tiré au hasard : signature par
+     défaut du champ auteur (modifiable, mémorisé localement) */
+  var TINTIN = ['Tintin', 'Milou', 'Capitaine Haddock', 'Professeur Tournesol',
+    'Dupont', 'Dupond', 'Bianca Castafiore', 'Nestor', 'Séraphin Lampion',
+    'Jolyon Wagg', 'Rastapopoulos', 'Général Alcazar', 'Chang Chong-Chen',
+    'Oliveira da Figueira'];
+  function randomTintin() { return TINTIN[Math.floor(Math.random() * TINTIN.length)]; }
+  function authorName() { return (state.author || '').trim() || randomTintin(); }
+
+  /* ---------- commentaires : fil ancré dans le document ---------- */
+
+  /* Le texte commenté est enveloppé d'une ancre <span data-ed-c="kN"> dans
+     le corps ; le fil vit dans le modèle (state.hist.comments) et part
+     dans le fichier .xml à chaque enregistrement : un agent qui ouvre le
+     document voit les commentaires ouverts comme des tickets, peut y
+     répondre (reply) et les clore (closed). Les commentaires role="llm"
+     sont affichés sans auteur et dans une teinte distincte. */
+  function docComments() { return (state.hist && state.hist.comments) || []; }
+  function nextCommentId() {
+    var max = 0;
+    docComments().forEach(function (c) {
+      var ids = [c.id].concat((c.replies || []).map(function (r) { return r.id; }));
+      ids.forEach(function (i) {
+        var m = /^k(\d+)$/.exec(i || '');
+        if (m) { max = Math.max(max, parseInt(m[1], 10)); }
+      });
+    });
+    return 'k' + (max + 1);
+  }
+  function anchorExists(id) {
+    try {
+      return !!el.frame.contentDocument.querySelector('[data-ed-c="' + id + '"]');
+    } catch (err) { return false; }
+  }
+  /* prévient le document : ancres vivantes, ancres ouvertes (stylage) */
+  function sendCommentsSync() {
+    var ids = [], open = [];
+    docComments().forEach(function (c) {
+      ids.push(c.id);
+      if (!c.closed) { open.push(c.id); }
+    });
+    postToDoc({ kind: 'comments-sync', ids: ids, open: open });
+  }
+  /* le panneau mange de la place : le zoom d'ajustement en tient compte */
+  function commentsMargin() {
+    return (el.comments && !el.comments.hidden) ? 312 : 0;
+  }
+  function updateCommentsPanel() {
+    if (!el.comments) { return; }
+    var show = !!state.renderedHtml && !state.advanced &&
+      (state.commentsOpen || !!state.composer);
+    if (el.comments.hidden === show) {
+      el.comments.hidden = !show;
+      if (show) { renderComments(); }
+      fitZoom();                  /* la largeur utile change avec le panneau */
+    }
+  }
+  function focusThread(id) {
+    var n = el.commentsBody.querySelector('[data-cmt="' + id + '"]');
+    if (!n) { return; }
+    try { n.scrollIntoView({ block: 'center' }); } catch (err) { /* silencieux */ }
+    n.classList.add('ed-cmt-flash');
+    setTimeout(function () { n.classList.remove('ed-cmt-flash'); }, 1600);
+  }
+  function openComposer(mode, id) {
+    state.composer = { mode: mode, id: id || '', text: '' };
+    state.commentsOpen = true;
+    updateCommentsPanel();
+    var ta = el.commentsBody.querySelector('.ed-cmt-composer textarea');
+    if (ta) { try { ta.focus(); } catch (err) { /* silencieux */ } }
+  }
+  function cancelComposer() {
+    state.composer = null;
+    renderComments();
+    updateCommentsPanel();
+  }
+  function submitComposer() {
+    var c = state.composer;
+    if (!c) { return; }
+    var val = (c.text || '').trim();
+    if (!val) { cancelComposer(); return; }
+    if (c.mode === 'new') {
+      /* l'ancre est posée par le module du document ; la suite arrive
+         par le message comment-anchored (asynchrone) */
+      state.pendingComment = { id: nextCommentId(), text: val };
+      postToDoc({ kind: 'comment-anchor', id: state.pendingComment.id });
+      return;
+    }
+    var cm = docComments().filter(function (x) { return x.id === c.id; })[0];
+    if (cm) {
+      var rep = {
+        id: nextCommentId(), author: authorName(), role: 'human',
+        created: new Date().toISOString(), text: val
+      };
+      cm.replies = cm.replies || [];
+      if (c.mode === 'close') {
+        rep.closing = true;
+        cm.closed = true;
+        cm.replies.push(rep);
+      } else {
+        cm.replies.push(rep);
+      }
+    }
+    state.composer = null;
+    afterCommentsChange();
+  }
+  function afterCommentsChange() {
+    renderComments();
+    sendCommentsSync();
+    markDirty();
+    autoSaveSoon();
+  }
+  function onAnchored(d) {
+    var p = state.pendingComment;
+    state.pendingComment = null;
+    if (!p) { return; }
+    if (!d || !d.ok) {
+      toast(t('cmt-lost'), 'err');
+      return;                     /* la sélection n'est plus là : on recommence */
+    }
+    state.hist.comments = state.hist.comments || [];
+    state.hist.comments.push({
+      id: p.id, author: authorName(), role: 'human',
+      created: new Date().toISOString(), closed: false,
+      text: p.text, replies: []
+    });
+    state.composer = null;
+    afterCommentsChange();
+    focusThread(p.id);
+  }
+  function fmtDate(iso) {
+    try {
+      var d = new Date(iso);
+      if (isNaN(d.getTime())) { return ''; }
+      return d.toLocaleDateString() + ' ' +
+        d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    } catch (err) { return ''; }
+  }
+  function headNode(c, isReply) {
+    var h = document.createElement('div');
+    h.className = 'ed-cmt-head';
+    if ((c.role || 'human') === 'llm') {
+      var ai = document.createElement('span');
+      ai.className = 'ed-cmt-ai';
+      ai.textContent = t('cmt-ai');
+      h.appendChild(ai);
+    } else if (!isReply) {
+      var au = document.createElement('span');
+      au.className = 'ed-cmt-author';
+      au.textContent = c.author || '';
+      h.appendChild(au);
+    }
+    var dt = document.createElement('span');
+    dt.className = 'ed-cmt-date';
+    dt.textContent = fmtDate(c.created);
+    h.appendChild(dt);
+    if (!isReply && c.closed) {
+      var st = document.createElement('span');
+      st.className = 'ed-cmt-state';
+      st.textContent = t('cmt-closed');
+      h.appendChild(st);
+    }
+    return h;
+  }
+  function composerNode(comp) {
+    var box = document.createElement('div');
+    box.className = 'ed-cmt-composer';
+    var ta = document.createElement('textarea');
+    ta.placeholder = t(comp.mode === 'new' ? 'cmt-new-ph'
+      : (comp.mode === 'close' ? 'cmt-close-ph' : 'cmt-reply-ph'));
+    ta.value = comp.text || '';
+    ta.addEventListener('input', function () { comp.text = ta.value; });
+    ta.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Escape') { ev.preventDefault(); cancelComposer(); }
+      else if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); submitComposer(); }
+    });
+    box.appendChild(ta);
+    var acts = document.createElement('div');
+    acts.className = 'ed-cmt-actions';
+    var ok = document.createElement('button');
+    ok.className = 'ed-btn ed-primary';
+    ok.textContent = t(comp.mode === 'close' ? 'cmt-close' : 'cmt-send');
+    ok.addEventListener('click', submitComposer);
+    var no = document.createElement('button');
+    no.className = 'ed-btn';
+    no.textContent = t('cmt-cancel');
+    no.addEventListener('click', cancelComposer);
+    acts.appendChild(ok);
+    acts.appendChild(no);
+    box.appendChild(acts);
+    return box;
+  }
+  function threadNode(c) {
+    var box = document.createElement('div');
+    box.className = 'ed-cmt' + ((c.role || 'human') === 'llm' ? ' ed-cmt-llm' : '') +
+      (c.closed ? ' ed-cmt-closed' : '');
+    box.setAttribute('data-cmt', c.id);
+    var head = headNode(c, false);
+    head.addEventListener('click', function () { postToDoc({ kind: 'comment-focus', id: c.id }); });
+    box.appendChild(head);
+    var tx = document.createElement('div');
+    tx.className = 'ed-cmt-text';
+    tx.textContent = c.text || '';
+    box.appendChild(tx);
+    (c.replies || []).forEach(function (r) {
+      var rp = document.createElement('div');
+      rp.className = 'ed-cmt-reply' + ((r.role || 'human') === 'llm' ? ' ed-cmt-llm' : '');
+      rp.appendChild(headNode(r, true));
+      var rt = document.createElement('div');
+      rt.className = 'ed-cmt-text';
+      rt.textContent = r.text || '';
+      rp.appendChild(rt);
+      box.appendChild(rp);
+    });
+    if (!anchorExists(c.id)) {
+      var note = document.createElement('div');
+      note.className = 'ed-cmt-note';
+      note.textContent = t('cmt-no-anchor');
+      box.appendChild(note);
+    }
+    var comp = state.composer;
+    if (comp && (comp.mode === 'reply' || comp.mode === 'close') && comp.id === c.id) {
+      box.appendChild(composerNode(comp));
+    } else if (!c.closed) {
+      var acts = document.createElement('div');
+      acts.className = 'ed-cmt-actions';
+      var rb = document.createElement('button');
+      rb.className = 'ed-btn';
+      rb.textContent = t('cmt-reply');
+      rb.addEventListener('click', function () { openComposer('reply', c.id); });
+      var cb = document.createElement('button');
+      cb.className = 'ed-btn';
+      cb.textContent = t('cmt-close');
+      cb.addEventListener('click', function () { openComposer('close', c.id); });
+      acts.appendChild(rb);
+      acts.appendChild(cb);
+      box.appendChild(acts);
+    }
+    return box;
+  }
+  function renderComments() {
+    if (!el.commentsBody) { return; }
+    var list = docComments();
+    var open = 0;
+    list.forEach(function (c) { if (!c.closed) { open++; } });
+    el.commentsCount.textContent = list.length ? (open + ' ' + t('cmt-open')) : '';
+    el.commentsBody.textContent = '';
+    var comp = state.composer;
+    if (comp && comp.mode === 'new') { el.commentsBody.appendChild(composerNode(comp)); }
+    if (!list.length && !comp) {
+      var e = document.createElement('p');
+      e.className = 'ed-cmt-empty';
+      e.textContent = t('comments-empty');
+      el.commentsBody.appendChild(e);
+      return;
+    }
+    list.forEach(function (c) { el.commentsBody.appendChild(threadNode(c)); });
+  }
+
   /* ---------- rendu ---------- */
 
   function renderDoc(html) {
@@ -468,7 +767,11 @@
           '.ed-selbar .ed-hl{width:16px;height:16px;padding:0;border-radius:50%;border:1px solid rgba(0,0,0,.25);box-sizing:border-box}' +
           '.ed-selbar .ed-hl.is-on{outline:2px solid #0d6efd;outline-offset:1px}' +
           '.ed-selbar .ed-hl-off{width:20px;height:16px;padding:0;border-radius:50%;background:linear-gradient(135deg,transparent 44%,#c92a2a 44%,#c92a2a 56%,transparent 56%)}' +
-          '.ed-selbar button:disabled{opacity:.4;cursor:default}';
+          '.ed-selbar button:disabled{opacity:.4;cursor:default}' +
+          '[data-ed-c]{background:rgba(255,213,79,.38);border-bottom:2px solid #b8860b;cursor:pointer}' +
+          '[data-ed-c].ed-c-closed{background:rgba(122,122,122,.14);border-bottom:2px dotted #8a8a8a}' +
+          '[data-ed-c].ed-c-flash{outline:2px solid #0d6efd;outline-offset:1px}' +
+          'body.ed-advanced [data-ed-c]{background:transparent;border-bottom:0;cursor:default}';
         doc.head.appendChild(style);
         /* script d'édition */
         fetch(INJECT_URL).then(function (r) { return r.text(); }).then(function (src) {
@@ -482,6 +785,8 @@
           sendInjectI18n();       /* menu contextuel et noms amicaux suivent la langue */
           sendDocPalette();      /* palette de surbrillance de la barre de s\u00e9lection */
           postToDoc({ kind: 'guides', on: state.guides });   /* repères A4 en aperçu */
+          sendCommentsSync();    /* ancres des commentaires : les orphelines sont retirees */
+          renderComments();      /* le panneau suit le document charge */
           postToDoc({ kind: 'layers-request' });   /* calques du document dès l'ouverture */
           adaptFormat();         /* le format du fichier s'applique ici */
           updateStatus();
@@ -637,7 +942,8 @@
         linkUnwrap: t('ctx-link-unwrap'), linkPrompt: t('ctx-link-prompt'),
         selBold: t('sel-bold'), selItalic: t('sel-italic'),
         selUnderline: t('sel-underline'), selStrike: t('sel-strike'),
-        selHighlight: t('sel-highlight'), selHlOff: t('sel-hl-off')
+        selHighlight: t('sel-highlight'), selHlOff: t('sel-hl-off'),
+        selComment: t('sel-comment')
       },
       names: names
     });
@@ -692,6 +998,7 @@
     state.savedHtml = text;
     state.nom = (fileName || 'document').replace(/\.html?$/i, '');
     state.hist = CanvasXML.makeModel(state.nom, text);
+    state.commentsOpen = false;
     state.palette = DEFAULT_PALETTE.slice();
     updateHeader();
     renderDoc(text);
@@ -713,6 +1020,7 @@
     state.nom = model.meta.name ||
       (fileName || 'document').replace(/\.xml$/i, '').replace(/\.html?$/i, '');
     state.histView = model.current;
+    state.commentsOpen = (model.comments || []).length > 0;
     updateHeader();
     renderDoc(model.body);
     renderLib();                  /* les formes du fichier rejoignent la bibliothèque */
@@ -781,6 +1089,10 @@
     el.saveDot.hidden = true;
     el.viewer.hidden = true;
     el.empty.hidden = false;
+    state.commentsOpen = false;
+    state.composer = null;
+    state.pendingComment = null;
+    updateCommentsPanel();
     updatePanels();               /* plus de document : panneaux cachés */
     updateResumeBar();           /* le brouillon local reste rouvrable */
     el.docname.textContent = '\u2014';
@@ -904,7 +1216,7 @@
   }
   function fitZoom() {
     if (!state.autoFit) { return; }
-    var w = el.viewer.clientWidth - 24;
+    var w = el.viewer.clientWidth - 24 - commentsMargin();
     setZoom(w / state.pageW, false);
   }
 
@@ -914,6 +1226,7 @@
     el.btnAdv.setAttribute('aria-pressed', state.advanced ? 'true' : 'false');
     postAdvanced(state.advanced);
     updatePanels();
+    updateCommentsPanel();
     fitZoom();                   /* la largeur utile change avec les panneaux */
     if (state.advanced) {
       toast(t('adv-hint'));
@@ -1671,6 +1984,27 @@
     el.btnSave = $('ed-btn-save'); el.btnHist = $('ed-btn-hist');
     el.hist = $('ed-hist'); el.histBranches = $('ed-hist-branches');
     el.histVersions = $('ed-hist-versions');
+    el.author = $('ed-author');
+    el.comments = $('ed-comments'); el.commentsBody = $('ed-comments-body');
+    el.commentsCount = $('ed-comments-count'); el.commentsFold = $('ed-comments-fold');
+    /* auteur : personnage de Tintin au premier lancement, mémorisé ensuite */
+    state.author = readStore('ed-author') || '';
+    if (!state.author) {
+      state.author = randomTintin();
+      store('ed-author', state.author);
+    }
+    el.author.value = state.author;
+    el.author.addEventListener('change', function () {
+      var v = el.author.value.trim() || randomTintin();
+      el.author.value = v;
+      state.author = v;
+      store('ed-author', v);
+    });
+    el.commentsFold.addEventListener('click', function () {
+      state.commentsOpen = false;
+      state.composer = null;
+      updateCommentsPanel();
+    });
 
     $('ed-btn-export').addEventListener('click', function () {
       showBtnMenu($('ed-btn-export'), [
@@ -1941,6 +2275,13 @@
       }
       else if (m.kind === 'grouped') { toast(t('grouped')); }
       else if (m.kind === 'ungrouped') { toast(t('ungrouped')); }
+      else if (m.kind === 'comment-request') { openComposer('new', ''); }
+      else if (m.kind === 'comment-anchored') { onAnchored(d); }
+      else if (m.kind === 'comment-click') {
+        state.commentsOpen = true;
+        updateCommentsPanel();
+        focusThread(d.id);
+      }
     });
 
     /* préférences locales : langue, puis thème (système par défaut) */
@@ -1992,7 +2333,8 @@
         },
         switch: function (name) { return switchBranch(name, false); }
       },
-      save: function () { saveXml(); }
+      save: function () { saveXml(); },
+      comments: function () { return docComments().slice(); }
     };
 
     setZoom(1, false);
