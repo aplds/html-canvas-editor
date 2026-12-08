@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.41';
+  var VERSION = '1.42';
 
   /* résolu relativement au script (pas à la page) : fiable quel que soit le dossier */
   var INJECT_URL = new URL('inject.js',
@@ -150,6 +150,11 @@
       'act-restore': 'Restaurer',
       'act-fork': 'Bifurquer',
       'act-switch': 'Basculer',
+      'compare': 'Comparer',
+      'compare-pick': 'Comparaison : cliquez deux versions dans l\u2019arbre',
+      'compare-back': 'Retour \u00E0 l\u2019arbre',
+      'diff-none': 'Contenus identiques.',
+      'diff-big': 'Trop de diff\u00E9rences pour \u00EAtre affich\u00E9es.',
       'fork-prompt': 'Nom de la nouvelle branche ?',
       'branch-invalid': 'Nom de branche invalide ou d\u00E9j\u00E0 pris.',
       'confirm-restore': 'Restaurer cette version ? Les retouches non enregistr\u00E9es seront perdues.',
@@ -330,6 +335,11 @@
       'act-restore': 'Restore',
       'act-fork': 'Fork',
       'act-switch': 'Switch',
+      'compare': 'Compare',
+      'compare-pick': 'Compare: click two versions in the tree',
+      'compare-back': 'Back to the tree',
+      'diff-none': 'No differences.',
+      'diff-big': 'Too many differences to display.',
       'fork-prompt': 'Name of the new branch?',
       'branch-invalid': 'Invalid or already taken branch name.',
       'confirm-restore': 'Restore this version? Unsaved edits will be lost.',
@@ -1944,7 +1954,13 @@
     el.hist.hidden = false;
     renderHist();
   }
-  function closeHist() { el.hist.hidden = true; }
+  function closeHist() {
+    el.hist.hidden = true;
+    el.cmp.hidden = true;
+    el.histCard.classList.remove('ed-comparing');
+    state.cmpMode = false;
+    state.cmpA = null;
+  }
   function renderHist() {
     var m = state.hist;
     var bc = el.histBranches;
@@ -1974,6 +1990,7 @@
     }
     var vs = el.histVersions;
     vs.textContent = '';
+    vs.classList.toggle('ed-picking', !!state.cmpMode);
     var all = (m.commits || []).slice().sort(function (a, b2) {
       return String(a.time || '') === String(b2.time || '') ? 0 : (String(a.time || '') < String(b2.time || '') ? -1 : 1);
     });
@@ -1990,8 +2007,8 @@
       tr0.textContent = t('hist-trunc');
       vs.appendChild(tr0);
     }
-    /* arbre git : un rail (colonne) par lignee, le premier enfant
-       prolonge le rail du parent, les fourches ouvrent un rail libre */
+    /* arbre : un rail (colonne) par lignee, le premier enfant prolonge le
+       rail du parent, les fourches ouvrent un rail libre */
     var rowOf = {}, railOf = {}, prolonge = {}, lastRow = {};
     all.forEach(function (c, i) { rowOf[c.id] = i; });
     all.forEach(function (c, i) {
@@ -2006,29 +2023,26 @@
       railOf[c.id] = rail;
       lastRow[rail] = i;
     });
-    var ROWH = 46, COLW = 26, PADX = 16, R = 10;
+    var ROWH = 96, COLW = 72, PADX = 60, R = 17;
     var nRails = 0;
     all.forEach(function (c) { nRails = Math.max(nRails, railOf[c.id] + 1); });
     var xOf = function (rail) { return PADX + rail * COLW; };
-    var yOf = function (row) { return row * ROWH + ROWH / 2; };
+    var yOf = function (row) { return row * ROWH + ROWH / 2 + 16; };
     var curHead = '';
     (m.branches || []).forEach(function (b) { if (b.name === m.current && b.head) { curHead = b.head; } });
-    /* largeur : les rails puis la place des etiquettes de branches */
     var mw = 0;
     (m.branches || []).forEach(function (b) {
       if (b.head && rowOf[b.head] !== undefined) { mw = Math.max(mw, String(b.name || '').length); }
     });
     var graphW = PADX + (nRails - 1) * COLW + R + 2;
-    if (mw) { graphW += 6 + 12 + mw * 7; }
-    var totalH = all.length * ROWH;
+    if (mw) { graphW += 6 + 16 + mw * 8.4; }
+    var totalH = all.length * ROWH + 32;
     var NS = 'http://www.w3.org/2000/svg';
     var svg = document.createElementNS(NS, 'svg');
     svg.setAttribute('class', 'ed-hist-svg');
     svg.setAttribute('width', graphW);
     svg.setAttribute('height', totalH);
     svg.setAttribute('aria-hidden', 'true');
-    /* liaisons parent vers enfant : verticales sur un meme rail,
-       courbes en diagonale pour les fourches */
     all.forEach(function (c, i) {
       if (!c.parent || rowOf[c.parent] === undefined) { return; }
       var xP = xOf(railOf[c.parent]), yP = yOf(rowOf[c.parent]);
@@ -2042,7 +2056,6 @@
       path.setAttribute('class', 'ed-g-line');
       svg.appendChild(path);
     });
-    /* noeuds : cercle vide, numero de version dedans, tete courante remplie */
     all.forEach(function (c, i) {
       var x = xOf(railOf[c.id]), y = yOf(i);
       var on = c.id === curHead;
@@ -2054,35 +2067,34 @@
       svg.appendChild(circle);
       var num = document.createElementNS(NS, 'text');
       num.setAttribute('x', x);
-      num.setAttribute('y', y + 3.5);
+      num.setAttribute('y', y + 5);
       num.setAttribute('class', 'ed-g-num' + (on ? ' ed-on' : ''));
       num.textContent = String(CanvasXML.commitNum(c));
       svg.appendChild(num);
     });
-    /* etiquettes de branches posees sur le rail, empilees si meme tete */
     var tagAt = {};
     (m.branches || []).slice().sort(function (a, b2) {
       return (a.name === m.current ? 1 : 0) - (b2.name === m.current ? 1 : 0);
     }).forEach(function (b) {
       if (!b.head || rowOf[b.head] === undefined) { return; }
       var rail = railOf[b.head];
-      var y = rowOf[b.head] * ROWH + ROWH / 2 - 19;
-      while (tagAt[rail + ':' + y]) { y += 17; }
+      var y = rowOf[b.head] * ROWH + ROWH / 2 + 16 - 27;
+      while (tagAt[rail + ':' + y]) { y += 21; }
       tagAt[rail + ':' + y] = 1;
       var x = xOf(rail) + R + 5;
       var on = b.name === m.current;
       var bg = document.createElementNS(NS, 'rect');
       bg.setAttribute('x', x);
       bg.setAttribute('y', y);
-      bg.setAttribute('rx', 7);
-      bg.setAttribute('ry', 7);
-      bg.setAttribute('height', 14);
-      bg.setAttribute('width', Math.max(24, String(b.name || '').length * 7 + 10));
+      bg.setAttribute('rx', 9);
+      bg.setAttribute('ry', 9);
+      bg.setAttribute('height', 18);
+      bg.setAttribute('width', Math.max(30, String(b.name || '').length * 8.4 + 12));
       bg.setAttribute('class', 'ed-g-tagbg' + (on ? ' ed-on' : ''));
       svg.appendChild(bg);
       var tx = document.createElementNS(NS, 'text');
-      tx.setAttribute('x', x + 5);
-      tx.setAttribute('y', y + 10.5);
+      tx.setAttribute('x', x + 6);
+      tx.setAttribute('y', y + 13);
       tx.setAttribute('class', 'ed-g-tag' + (on ? ' ed-on' : ''));
       tx.textContent = b.name;
       svg.appendChild(tx);
@@ -2090,13 +2102,13 @@
     var wrap = document.createElement('div');
     wrap.className = 'ed-hist-graph';
     wrap.appendChild(svg);
-    /* rangees d'information alignees sur les noeuds, a droite du graphe */
+    /* cartes flottantes accrochees aux noeuds : note, version, date,
+       auteur, boutons Restaurer et Bifurquer */
     all.forEach(function (c, i) {
-      var row = document.createElement('div');
-      row.className = 'ed-hist-row';
-      row.style.paddingLeft = (graphW + 12) + 'px';
-      var meta = document.createElement('div');
-      meta.className = 'ed-hist-meta';
+      var card = document.createElement('div');
+      card.className = 'ed-node-card' + (c.id === state.cmpA ? ' ed-picked' : '');
+      card.style.left = (xOf(railOf[c.id]) + R + 16) + 'px';
+      card.style.top = yOf(i) + 'px';
       var note = document.createElement('div');
       note.className = 'ed-hist-note';
       note.textContent = c.note || c.id;
@@ -2105,25 +2117,177 @@
       var when = '';
       try { when = new Date(c.time).toLocaleString(state.lang === 'en' ? 'en-US' : 'fr-FR'); } catch (e) { /* repli */ }
       sub.textContent = 'v' + CanvasXML.commitNum(c) + ' \u00B7 ' + when + ' \u00B7 ' + c.by;
-      meta.appendChild(note); meta.appendChild(sub);
       var acts = document.createElement('div');
       acts.className = 'ed-hist-acts';
       var bR = document.createElement('button');
       bR.type = 'button'; bR.className = 'ed-btn'; bR.textContent = t('act-restore');
-      bR.addEventListener('click', function () { restoreCommit(c.id, true); });
+      bR.addEventListener('click', function (ev) { ev.stopPropagation(); restoreCommit(c.id, true); });
       var bF = document.createElement('button');
       bF.type = 'button'; bF.className = 'ed-btn'; bF.textContent = t('act-fork');
-      bF.addEventListener('click', function () { forkCommit(c.id); });
+      bF.addEventListener('click', function (ev) { ev.stopPropagation(); forkCommit(c.id); });
       acts.appendChild(bR); acts.appendChild(bF);
-      row.appendChild(meta); row.appendChild(acts);
-      wrap.appendChild(row);
+      card.appendChild(note); card.appendChild(sub); card.appendChild(acts);
+      card.addEventListener('click', function () { pickCommit(c, card); });
+      wrap.appendChild(card);
     });
+    wrap.style.width = (graphW + 330) + 'px';
+    wrap.style.height = totalH + 'px';
     vs.appendChild(wrap);
     /* la vue suit la tete de la branche affichee */
     var vb = (m.branches || []).filter(function (b) { return b.name === state.histView; })[0];
     if (vb && vb.head && rowOf[vb.head] !== undefined) {
       vs.scrollTop = Math.max(0, rowOf[vb.head] * ROWH - vs.clientHeight / 2 + ROWH / 2);
+      vs.scrollLeft = Math.max(0, xOf(railOf[vb.head]) - vs.clientWidth * 0.25);
     }
+  }
+
+  /* ---------- comparaison de deux versions ---------- */
+
+  function pickCommit(c, card) {
+    if (!state.cmpMode) { return; }
+    if (vsDragged()) { return; }
+    if (!state.cmpA) {
+      state.cmpA = c.id;
+      card.classList.add('ed-picked');
+      return;
+    }
+    if (state.cmpA === c.id) {
+      state.cmpA = null;
+      card.classList.remove('ed-picked');
+      return;
+    }
+    buildCompare(state.cmpA, c.id);
+  }
+
+  function vsDragged() {
+    var vs = el.histVersions;
+    return !!(vs && vs.__panned);
+  }
+
+  function buildCompare(aId, bId) {
+    var ca = null, cb = null;
+    (state.hist.commits || []).forEach(function (x) {
+      if (x.id === aId) { ca = x; }
+      if (x.id === bId) { cb = x; }
+    });
+    if (!ca || !cb) { return; }
+    var ta = String(ca.time || ''), tb = String(cb.time || '');
+    if (ta > tb) { var tmp = ca; ca = cb; cb = tmp; }
+    el.cmpA.textContent = 'v' + CanvasXML.commitNum(ca) + ' \u00B7 ' + (ca.note || ca.id);
+    el.cmpB.textContent = 'v' + CanvasXML.commitNum(cb) + ' \u00B7 ' + (cb.note || cb.id);
+    el.cmpVa.setAttribute('srcdoc', ca.body || '');
+    el.cmpVb.setAttribute('srcdoc', cb.body || '');
+    renderWordDiff(el.cmpDiff, extractWords(ca.body), extractWords(cb.body));
+    el.cmp.hidden = false;
+    el.histCard.classList.add('ed-comparing');
+  }
+
+  function exitCompare() {
+    el.cmp.hidden = true;
+    el.histCard.classList.remove('ed-comparing');
+    state.cmpMode = false;
+    state.cmpA = null;
+    renderHist();
+  }
+
+  /* texte visible d'un corps html, decoupe en mots pour le diff */
+  function extractWords(html) {
+    var txt = '';
+    try {
+      var doc = new DOMParser().parseFromString(String(html || ''), 'text/html');
+      txt = (doc.body ? doc.body.textContent : '') || '';
+    } catch (err) { txt = String(html || ''); }
+    return txt.replace(/\s+/g, ' ').trim().split(' ').filter(function (w) { return w.length; });
+  }
+
+  /* diff mot a mot surligne : contextes resserres autour des changements */
+  function renderWordDiff(out, wa, wb) {
+    out.textContent = '';
+    var A = wa.join('\n'), B = wb.join('\n');
+    var ops = CanvasXML.diff(A, B);
+    if (!ops) {
+      var big = document.createElement('p');
+      big.className = 'ed-muted';
+      big.textContent = t('diff-big');
+      out.appendChild(big);
+      return;
+    }
+    var changed = false;
+    ops.forEach(function (op) { if (op.k !== 'copy') { changed = true; } });
+    if (!changed) {
+      var none = document.createElement('p');
+      none.className = 'ed-muted';
+      none.textContent = t('diff-none');
+      out.appendChild(none);
+      return;
+    }
+    var addText = function (txt) { out.appendChild(document.createTextNode(txt)); };
+    var addGap = function (n) {
+      var g = document.createElement('span');
+      g.className = 'ed-dw-gap';
+      g.textContent = ' \u2026 ' + n + ' \u2026 ';
+      out.appendChild(g);
+    };
+    var addSpan = function (cls, txt) {
+      var sp = document.createElement('span');
+      sp.className = cls;
+      sp.textContent = txt;
+      out.appendChild(sp);
+      addText(' ');
+    };
+    var ca = 0, cb = 0, buf = [], consumed = 0;
+    var leadCtx = function () {
+      var skipped = Math.max(0, buf.length - 8 - consumed);
+      consumed = buf.length;
+      if (skipped > 0) { addGap(skipped); }
+      var tail = buf.slice(Math.max(0, buf.length - 8));
+      if (tail.length) { addText(tail.join(' ') + ' '); }
+    };
+    ops.forEach(function (op) {
+      if (op.k === 'copy') {
+        var words = A.slice(ca, ca + op.n).split('\n').filter(function (w2) { return w2.length; });
+        buf = buf.concat(words);
+        ca += op.n; cb += op.n;
+        return;
+      }
+      leadCtx();
+      var src = (op.k === 'del') ? A : B;
+      var cur = (op.k === 'del') ? ca : cb;
+      var w3 = src.slice(cur, cur + op.n).split('\n').filter(function (w4) { return w4.length; });
+      addSpan(op.k === 'del' ? 'ed-dw-del' : 'ed-dw-ins', w3.join(' '));
+      if (op.k === 'del') { ca += op.n; } else { cb += op.n; }
+    });
+    var rest = buf.length - consumed;
+    if (rest > 0) {
+      if (rest > 8) { addGap(rest - 8); }
+      addText(buf.slice(buf.length - Math.min(rest, 8)).join(' '));
+    }
+    out.scrollTop = 0;
+  }
+
+  /* deplacement libre du plan : glisser pour naviguer dans toutes les
+     directions, molette pour le defilement vertical */
+  function attachPlanPan(node) {
+    var px = 0, py = 0, on = false;
+    node.__panned = false;
+    node.addEventListener('pointerdown', function (e) {
+      if (e.target.closest && e.target.closest('button')) { return; }
+      on = true; node.__panned = false;
+      px = e.clientX; py = e.clientY;
+      node.classList.add('ed-panning');
+      try { node.setPointerCapture(e.pointerId); } catch (err) { /* repli */ }
+    });
+    node.addEventListener('pointermove', function (e) {
+      if (!on) { return; }
+      var dx = px - e.clientX, dy = py - e.clientY;
+      if (Math.abs(dx) + Math.abs(dy) > 2) { node.__panned = true; }
+      node.scrollLeft += dx;
+      node.scrollTop += dy;
+      px = e.clientX; py = e.clientY;
+    });
+    var end = function () { on = false; node.classList.remove('ed-panning'); };
+    node.addEventListener('pointerup', end);
+    node.addEventListener('pointercancel', end);
   }
 
   /* restaurer une version : le corps redevient celui de la version choisie,
@@ -2252,7 +2416,11 @@
     el.btnResumeX = $('ed-btn-resume-x');
     el.btnSave = $('ed-btn-save'); el.btnHist = $('ed-btn-hist');
     el.hist = $('ed-hist'); el.histBranches = $('ed-hist-branches');
-    el.histVersions = $('ed-hist-versions');
+    el.histVersions = $('ed-hist-versions'); el.histCard = $('ed-hist-card');
+    el.btnCompare = $('ed-btn-compare'); el.cmp = $('ed-hist-compare');
+    el.cmpA = $('ed-cmp-a'); el.cmpB = $('ed-cmp-b');
+    el.cmpVa = $('ed-cmp-va'); el.cmpVb = $('ed-cmp-vb');
+    el.cmpDiff = $('ed-cmp-diff'); el.cmpBack = $('ed-btn-cmp-back');
     el.author = $('ed-author');
     el.comments = $('ed-comments'); el.commentsBody = $('ed-comments-body');
     el.btnComments = $('ed-btn-comments');
@@ -2380,6 +2548,14 @@
     });
     el.btnSave.addEventListener('click', saveXml);
     el.btnHist.addEventListener('click', openHist);
+    attachPlanPan(el.histVersions);
+    el.btnCompare.addEventListener('click', function () {
+      state.cmpMode = !state.cmpMode;
+      state.cmpA = null;
+      renderHist();
+      if (state.cmpMode) { toast(t('compare-pick')); }
+    });
+    el.cmpBack.addEventListener('click', exitCompare);
     $('ed-btn-hist-close').addEventListener('click', closeHist);
     el.hist.addEventListener('click', function (e) {
       if (e.target === el.hist) { closeHist(); }

@@ -196,12 +196,12 @@ function charge() {
 
 /* 9. le numéro de version figure dans les noms de fichiers et l interface */
 {
-  assert.ok(appSrc.includes("var VERSION = '1.41';"), 'version 1.41 dans app.js');
+  assert.ok(appSrc.includes("var VERSION = '1.42';"), 'version 1.42 dans app.js');
   assert.ok(appSrc.includes("-v' + CanvasXML.versionOf(state.hist)"), 'suffixe -vN dans les noms de fichiers');
   assert.ok(appSrc.includes('CanvasXML.commitNum(c)'), 'numéro affiché dans l historique');
   assert.ok(injectSrc.includes('function baseline()'), 'api baseline de l iframe');
   assert.ok(appSrc.includes('ld.baseline()'), 'etat modifie reinitialise au save');
-  assert.equal(idxSrc.split('?v=1.41').length - 1, 3, 'cache-busting 1.41 partout');
+  assert.equal(idxSrc.split('?v=1.42').length - 1, 3, 'cache-busting 1.42 partout');
 }
 
 /* 10. delta binaire : primitives diff/apply */
@@ -277,6 +277,11 @@ function charge() {
   assert.ok(cssSrc.includes('.ed-hist-svg'), 'css du svg rails');
   assert.ok(cssSrc.includes('.ed-g-line'), 'css des liaisons');
   assert.ok(appSrc.includes('rowOf[c.id] = i;'), 'index des rangees rempli');
+  assert.ok(appSrc.includes('ed-node-card'), 'cartes flottantes du plan');
+  assert.ok(appSrc.includes('srcdoc'), 'rendus srcdoc de la comparaison');
+  assert.ok(appSrc.includes('DOMParser'), 'extraction du texte pour le diff');
+  assert.ok(idxSrc.includes('ed-btn-compare'), 'bouton comparer');
+  assert.ok(idxSrc.includes('ed-hist-compare'), 'section comparaison');
 }
 
 console.log('OK — 13 groupes de tests du format XML passés.');

@@ -182,7 +182,7 @@ function mouse(w, type, target, opts) {
   assert.ok(injectSrc.includes('convertZoneTag'), 'conversion de balise');
   assert.ok(injectSrc.includes('cmtSavedZone'), 'commentaire de zone');
   assert.ok(injectSrc.includes('queryLocalFonts'), 'polices installees');
-  assert.equal(idxSrc.split('?v=1.41').length - 1, 3, 'cache-busting 1.41 partout');
+  assert.equal(idxSrc.split('?v=1.42').length - 1, 3, 'cache-busting 1.42 partout');
   assert.ok(pkgSrc.includes('tests/test_zones.mjs'), 'suite : test_zones branche');
 }
 
