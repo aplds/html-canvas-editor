@@ -6,6 +6,7 @@ import { JSDOM } from 'jsdom';
 const xmlSrc = readFileSync('xml.js', 'utf8');
 const appSrc = readFileSync('app.js', 'utf8');
 const idxSrc = readFileSync('index.html', 'utf8');
+const injectSrc = readFileSync('inject.js', 'utf8');
 
 function charge() {
   const dom = new JSDOM('<!DOCTYPE html><html><body></body></html>', { runScripts: 'outside-only' });
@@ -195,10 +196,12 @@ function charge() {
 
 /* 9. le numéro de version figure dans les noms de fichiers et l interface */
 {
-  assert.ok(appSrc.includes("var VERSION = '1.36';"), 'version 1.36 dans app.js');
+  assert.ok(appSrc.includes("var VERSION = '1.37';"), 'version 1.37 dans app.js');
   assert.ok(appSrc.includes("-v' + CanvasXML.versionOf(state.hist)"), 'suffixe -vN dans les noms de fichiers');
   assert.ok(appSrc.includes('CanvasXML.commitNum(c)'), 'numéro affiché dans l historique');
-  assert.equal(idxSrc.split('?v=1.36').length - 1, 3, 'cache-busting 1.36 partout');
+  assert.ok(injectSrc.includes('function baseline()'), 'api baseline de l iframe');
+  assert.ok(appSrc.includes('ld.baseline()'), 'etat modifie reinitialise au save');
+  assert.equal(idxSrc.split('?v=1.37').length - 1, 3, 'cache-busting 1.37 partout');
 }
 
 console.log('OK — 9 groupes de tests du format XML passés.');

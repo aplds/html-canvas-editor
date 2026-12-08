@@ -3106,6 +3106,15 @@
     return n;
   }
   function isDirty() { return edited() > 0 || advDirty; }
+  /* apres un enregistrement : l'etat courant des zones devient la reference
+     de modification ; plus rien n'est signale comme modifie */
+  function baseline() {
+    zones.forEach(function (z, k) {
+      originals[k] = z.textContent;
+      originalsHtml[k] = z.innerHTML;
+    });
+    advDirty = false;
+  }
 
   document.addEventListener('keydown', onKeydown, true);
   document.addEventListener('paste', onPaste, true);
@@ -3114,7 +3123,7 @@
   document.addEventListener('input', onInput, true);
 
   window.LD = { mark: mark, remark: mark, serialize: serialize, drift: drift,
-    isDirty: isDirty, edited: edited,
+    isDirty: isDirty, edited: edited, baseline: baseline,
     selbar: {
       tick: selTick, hide: hideSelBar,
       visible: function () { return !!(selBar && selBar.isConnected && selBar.style.display !== 'none'); },
