@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.40';
+  var VERSION = '1.41';
 
   /* résolu relativement au script (pas à la page) : fiable quel que soit le dossier */
   var INJECT_URL = new URL('inject.js',
@@ -1993,6 +1993,7 @@
     /* arbre git : un rail (colonne) par lignee, le premier enfant
        prolonge le rail du parent, les fourches ouvrent un rail libre */
     var rowOf = {}, railOf = {}, prolonge = {}, lastRow = {};
+    all.forEach(function (c, i) { rowOf[c.id] = i; });
     all.forEach(function (c, i) {
       var rail;
       if (c.parent && railOf[c.parent] !== undefined && prolonge[c.parent] !== true) {
