@@ -121,9 +121,32 @@ function altClick(w, target) {
   assert.equal(zone.querySelectorAll('br').length, 2, 'Ctrl+Entrée silencieux');
   const appSrc = readFileSync('app.js', 'utf8');
   assert.ok(injectSrc.includes('function insertLineBreak'), 'fonction insertLineBreak dans inject.js');
-  assert.ok(injectSrc.includes('function caretAfterBr'), 'curseur recollé après le <br> frais');
+  assert.ok(injectSrc.includes('function isBlockEndBr'), 'détection de fin de bloc');
+  assert.ok(injectSrc.includes('data-ed-ph'), '<br> fictif balisé en fin de bloc');
   assert.ok(!injectSrc.includes('enter-blocked'), 'plus de blocage Entrée dans inject.js');
   assert.ok(!appSrc.includes('enter-blocked'), 'plus de toast verrouillé dans app.js');
 }
 
-console.log('OK — 6 groupes de tests clavier passés.');
+/* 7. Entrée en fin de zone : <br> réel + <br> fictif retiré à la sortie */
+{
+  const dom = charge(sample), w = dom.window, doc = w.document;
+  const zone = doc.querySelector('.carte p') || doc.querySelector('.carte');
+  let last = null;
+  const walk = (x) => {
+    if (x.nodeType === 3 && x.length > 0) { last = x; }
+    Array.prototype.forEach.call(x.childNodes || [], walk);
+  };
+  walk(zone);
+  const sel = w.getSelection();
+  const r = doc.createRange();
+  r.setStart(last, last.length); r.collapse(true);
+  sel.removeAllRanges(); sel.addRange(r);
+  zone.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+  assert.equal(zone.querySelectorAll('br').length, 2, 'br réel + br fictif en fin de bloc');
+  assert.equal(zone.querySelectorAll('br[data-ed-ph]').length, 1, 'le br fictif est balisé');
+  zone.dispatchEvent(new w.Event('focusout', { bubbles: true }));
+  assert.equal(zone.querySelectorAll('br').length, 1, 'br fictif retiré à la sortie');
+  assert.equal(zone.querySelectorAll('br[data-ed-ph]').length, 0, 'plus aucun br balisé');
+}
+
+console.log('OK — 7 groupes de tests clavier passés.');
