@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.42';
+  var VERSION = '1.43';
 
   /* résolu relativement au script (pas à la page) : fiable quel que soit le dossier */
   var INJECT_URL = new URL('inject.js',
@@ -2268,24 +2268,28 @@
   /* deplacement libre du plan : glisser pour naviguer dans toutes les
      directions, molette pour le defilement vertical */
   function attachPlanPan(node) {
-    var px = 0, py = 0, on = false;
+    var px = 0, py = 0, on = false, cap = false;
     node.__panned = false;
     node.addEventListener('pointerdown', function (e) {
       if (e.target.closest && e.target.closest('button')) { return; }
-      on = true; node.__panned = false;
+      on = true; node.__panned = false; cap = false;
       px = e.clientX; py = e.clientY;
-      node.classList.add('ed-panning');
-      try { node.setPointerCapture(e.pointerId); } catch (err) { /* repli */ }
     });
     node.addEventListener('pointermove', function (e) {
       if (!on) { return; }
       var dx = px - e.clientX, dy = py - e.clientY;
-      if (Math.abs(dx) + Math.abs(dy) > 2) { node.__panned = true; }
+      /* la capture ne demarre qu'avec le vrai glissement : un simple clic
+         sur une carte doit rester un clic sur la carte */
+      if (!cap && Math.abs(dx) + Math.abs(dy) > 2) {
+        cap = true; node.__panned = true;
+        node.classList.add('ed-panning');
+        try { node.setPointerCapture(e.pointerId); } catch (err) { /* repli */ }
+      }
       node.scrollLeft += dx;
       node.scrollTop += dy;
       px = e.clientX; py = e.clientY;
     });
-    var end = function () { on = false; node.classList.remove('ed-panning'); };
+    var end = function () { on = false; cap = false; node.classList.remove('ed-panning'); };
     node.addEventListener('pointerup', end);
     node.addEventListener('pointercancel', end);
   }
