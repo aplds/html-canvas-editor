@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.34';
+  var VERSION = '1.35';
 
   /* résolu relativement au script (pas à la page) : fiable quel que soit le dossier */
   var INJECT_URL = new URL('inject.js',
@@ -67,6 +67,11 @@
       'cmt-open': 'ouvert(s)',
       'cmt-no-anchor': 'ancre introuvable dans le document',
       'cmt-lost': 'La sélection a été perdue : sélectionnez le texte puis commentez à nouveau.',
+      'zt-size': 'Taille', 'zt-normal': 'Normal', 'zt-custom': 'Personnalisée',
+      'zt-font': 'Police', 'zt-align': 'Alignement',
+      'zt-align-l': 'Gauche', 'zt-align-c': 'Centre', 'zt-align-r': 'Droite', 'zt-align-j': 'Justifié',
+      'zt-cmt': 'Commentaire', 'zt-cmt-new': 'Commenter', 'zt-cmt-view': 'Voir le fil',
+      'zt-fonts-doc': 'Polices du document', 'zt-fonts-local': 'Polices installées',
       'lib-hint': 'Glissez un \u00e9l\u00e9ment vers le document pour l\u2019ins\u00e9rer.',
       'panel-fold-t': 'Replier ce panneau',
       'panel-resize-t': 'Redimensionner ce panneau',
@@ -242,6 +247,11 @@
       'cmt-open': 'open',
       'cmt-no-anchor': 'anchor not found in the document',
       'cmt-lost': 'The selection was lost: select the text and comment again.',
+      'zt-size': 'Size', 'zt-normal': 'Normal', 'zt-custom': 'Custom',
+      'zt-font': 'Font', 'zt-align': 'Alignment',
+      'zt-align-l': 'Left', 'zt-align-c': 'Center', 'zt-align-r': 'Right', 'zt-align-j': 'Justify',
+      'zt-cmt': 'Comment', 'zt-cmt-new': 'Comment', 'zt-cmt-view': 'Open thread',
+      'zt-fonts-doc': 'Document fonts', 'zt-fonts-local': 'Installed fonts',
       'lib-hint': 'Drag an element onto the document to insert it.',
       'panel-fold-t': 'Collapse this panel',
       'panel-resize-t': 'Resize this panel',
@@ -886,7 +896,23 @@
           '[data-ed-c]{background:rgba(255,213,79,.38);border-bottom:2px solid #b8860b;cursor:pointer}' +
           '[data-ed-c].ed-c-closed{background:rgba(122,122,122,.14);border-bottom:2px dotted #8a8a8a}' +
           '[data-ed-c].ed-c-flash{outline:2px solid #0d6efd;outline-offset:1px}' +
-          'body.ed-advanced [data-ed-c]{background:transparent;border-bottom:0;cursor:default}';
+          'body.ed-advanced [data-ed-c]{background:transparent;border-bottom:0;cursor:default}' +
+          '[data-ed-c][data-ed-zone]{background:transparent;border-bottom:0;cursor:pointer;box-shadow:inset 3px 0 0 #b8860b}' +
+          '[data-ed-c][data-ed-zone].ed-c-closed{background:transparent;border-bottom:0;box-shadow:inset 3px 0 0 #8a8a8a}' +
+          '.ed-zone-handle{position:fixed;z-index:2147483647;display:none;width:14px;height:14px;background:#fff;border:2px solid #0d6efd;border-radius:3px;cursor:nwse-resize;box-sizing:border-box}' +
+          '.ed-zone-handle:hover{background:#e7f1ff}' +
+          '.ed-drop-line{position:fixed;z-index:2147483646;display:none;background:#0d6efd;border-radius:2px;pointer-events:none}' +
+          '.ed-zone.ed-zone-src{opacity:.55}' +
+          'body.ed-alt-zones .ed-zone{cursor:move}' +
+          '.ed-zonetip{position:fixed;z-index:2147483647;display:none;flex-direction:column;gap:7px;background:#fff;color:#282929;border:1px solid #c8ccd4;border-radius:10px;box-shadow:0 6px 24px rgba(0,0,0,.25);padding:9px;font:13px/1.2 system-ui,"Segoe UI",sans-serif;min-width:250px}' +
+          '.ed-zonetip .zt-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}' +
+          '.ed-zonetip .zt-l{font-size:11px;color:#6b6b6b;min-width:78px}' +
+          '.ed-zonetip select,.ed-zonetip input[type=number]{border:1px solid #c8ccd4;border-radius:6px;padding:3px 6px;font:inherit;background:#fff;color:#282929;max-width:100%}' +
+          '.ed-zonetip input[type=number]{width:70px}' +
+          '.ed-zonetip .zt-btn{border:1px solid #c8ccd4;background:#fff;border-radius:6px;cursor:pointer;padding:4px 8px;font:inherit;color:#282929}' +
+          '.ed-zonetip .zt-btn:hover{background:#eef1f5}' +
+          '.ed-zonetip .zt-btn.is-on{background:#e7f1ff;border-color:#0d6efd;color:#000091}' +
+          '.ed-zonetip .zt-cmt{border-top:1px solid #e6e8ec;padding-top:7px}';
         doc.head.appendChild(style);
         /* script d'édition */
         fetch(INJECT_URL).then(function (r) { return r.text(); }).then(function (src) {
@@ -1059,7 +1085,13 @@
         selBold: t('sel-bold'), selItalic: t('sel-italic'),
         selUnderline: t('sel-underline'), selStrike: t('sel-strike'),
         selHighlight: t('sel-highlight'), selHlOff: t('sel-hl-off'),
-        selComment: t('sel-comment')
+        selComment: t('sel-comment'),
+        ztSize: t('zt-size'), ztNormal: t('zt-normal'), ztCustom: t('zt-custom'),
+        ztFont: t('zt-font'), ztAlign: t('zt-align'),
+        ztAlignL: t('zt-align-l'), ztAlignC: t('zt-align-c'),
+        ztAlignR: t('zt-align-r'), ztAlignJ: t('zt-align-j'),
+        ztCmt: t('zt-cmt'), ztCmtNew: t('zt-cmt-new'), ztCmtView: t('zt-cmt-view'),
+        ztFontsDoc: t('zt-fonts-doc'), ztFontsLocal: t('zt-fonts-local')
       },
       names: names
     });

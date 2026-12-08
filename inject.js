@@ -1787,6 +1787,16 @@
               selComment: 'comment' }[k];
             if (m.labels[k]) { selLabels[kk] = m.labels[k]; }
           });
+        ['ztSize', 'ztNormal', 'ztCustom', 'ztFont', 'ztAlign', 'ztAlignL',
+         'ztAlignC', 'ztAlignR', 'ztAlignJ', 'ztCmt', 'ztCmtNew', 'ztCmtView',
+         'ztFontsDoc', 'ztFontsLocal'].forEach(function (k) {
+          var zm = { ztSize: 'size', ztNormal: 'normal', ztCustom: 'custom',
+            ztFont: 'font', ztAlign: 'align', ztAlignL: 'alignL', ztAlignC: 'alignC',
+            ztAlignR: 'alignR', ztAlignJ: 'alignJ', ztCmt: 'cmt', ztCmtNew: 'cmtNew',
+            ztCmtView: 'cmtView', ztFontsDoc: 'fontsDoc', ztFontsLocal: 'fontsLocal' }[k];
+          if (m.labels[k]) { ztLabels[zm] = m.labels[k]; }
+        });
+        if (zoneTip && zoneTip.zone) { buildZoneTip(zoneTip.zone); positionZoneTip(zoneTip.zone); }
         applySelBarLabels();
       }
       if (m.names) {
@@ -1958,6 +1968,23 @@
       return;
     }
     if (e.key === 'Escape') { hideSelBar(); }
+    /* Alt maintenu (mode simple) : prise en main des zones */
+    if (e.key === 'Alt' && !e.ctrlKey && !e.metaKey && !advOn) {
+      if (!altZones) {
+        altZones = true;
+        document.body.classList.add('ed-alt-zones');
+        hideSelBar();
+      }
+      e.preventDefault();
+      return;
+    }
+    /* une touche de texte pendant Alt : frappe AltGr, on rend la main */
+    if (altZones && e.key && e.key.length === 1) {
+      var ael = document.activeElement;
+      if (!zoneTip || !ael || !zoneTip.contains || !zoneTip.contains(ael)) {
+        endAltZones(true);
+      }
+    }
     if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S')) {
       e.preventDefault();
       notify('ctrl-s');       /* l'éditeur exporte le fichier */
@@ -2405,6 +2432,7 @@
      document voit le lien entre chaque commentaire et son passage. */
   var cmtSavedRange = null;      /* sélection préservée pendant la saisie */
 
+  var cmtSavedZone = null;        /* zone visee par un commentaire de zone */
   function commentFromSelection() {
     var sel = window.getSelection ? window.getSelection() : null;
     if (!zoneOfSelection(sel)) { return; }
@@ -2418,6 +2446,19 @@
   }
 
   function wrapCommentAnchor(id) {
+    if (cmtSavedZone) {
+      var zz = cmtSavedZone;
+      cmtSavedZone = null;
+      if (!zz || !zz.isConnected) { return false; }
+      zz.setAttribute('data-ed-c', id);
+      zz.setAttribute('data-ed-zone', '1');
+      notify('input');
+      if (zoneTip && zoneTip.zone === zz) {
+        buildZoneTip(zz);
+        positionZoneTip(zz);
+      }
+      return true;
+    }
     var r = cmtSavedRange;
     cmtSavedRange = null;
     if (!r || !r.startContainer || !r.startContainer.isConnected ||
@@ -2450,7 +2491,13 @@
     var cleaned = false;
     document.querySelectorAll('[data-ed-c]').forEach(function (sp) {
       var id = sp.getAttribute('data-ed-c');
-      if (!known[id]) { unwrapAnchor(sp); cleaned = true; }
+      if (!known[id]) {
+        if (sp.hasAttribute && sp.hasAttribute('data-ed-zone')) {
+          sp.removeAttribute('data-ed-c');
+          sp.removeAttribute('data-ed-zone');
+        } else { unwrapAnchor(sp); }
+        cleaned = true;
+      }
       else {
         sp.classList.toggle('ed-c-closed', !open[id]);
         if (sp.getAttribute('class') === '') { sp.removeAttribute('class'); }
@@ -2476,6 +2523,545 @@
   });
 
   /* ---------- sérialisation, état ---------- */
+
+  /* ---------- Alt : prise en main des zones (mode simple) ---------- */
+
+  /* Alt maintenu (mode simple) : les zones deviennent manipulables.
+     Une poignee coin bas-droit redimensionne, un glisser deplace le bloc
+     parmi ses freres, une infobulle reunit taille (H1 a H6 ou libre en px),
+     police, alignement et commentaire de zone. Tout disparait au
+     relachement de Alt, sauf une infobulle dont un champ a le focus (on
+     peut y laisser la main pour taper une taille en px). */
+  var altZones = false;
+  var zoneHover = null;
+  var zoneHandle = null;
+  var zoneTip = null;
+  var dropLine = null;
+  var zoneDrag = null;
+  var zoneHideTimer = 0;
+  var zoneFonts = null;
+  var zoneFontsAsked = false;
+  var ztLabels = { size: 'Taille', normal: 'Normal', custom: 'Personnalisee',
+    font: 'Police', align: 'Alignement', alignL: 'Gauche', alignC: 'Centre',
+    alignR: 'Droite', alignJ: 'Justifie', cmt: 'Commentaire', cmtNew: 'Commenter',
+    cmtView: 'Voir le fil', fontsDoc: 'Polices du document',
+    fontsLocal: 'Polices installees' };
+  var FONTS_BASE = ['Arial', 'Helvetica', 'Georgia', 'Times New Roman',
+    'Courier New', 'Verdana', 'Trebuchet MS', 'Impact', 'Comic Sans MS', 'system-ui'];
+
+  function hideZoneHandle() { if (zoneHandle) { zoneHandle.style.display = 'none'; } }
+  function hideZoneTip() { if (zoneTip) { zoneTip.style.display = 'none'; } }
+  function hideDropLine() { if (dropLine) { dropLine.style.display = 'none'; } }
+  function cancelZoneHide() { clearTimeout(zoneHideTimer); }
+
+  function scheduleZoneHide() {
+    clearTimeout(zoneHideTimer);
+    zoneHideTimer = setTimeout(function () {
+      if (!altZones || zoneDrag) { return; }
+      zoneHover = null;
+      hideZoneHandle();
+      hideZoneTip();
+    }, 200);
+  }
+
+  function endAltZones(force) {
+    altZones = false;
+    document.body.classList.remove('ed-alt-zones');
+    cancelZoneHide();
+    if (zoneDrag) { return; }   /* le geste en cours finit au relachement */
+    zoneHover = null;
+    hideZoneHandle();
+    hideDropLine();
+    var ael = document.activeElement;
+    if (force || !zoneTip || !ael || !zoneTip.contains || !zoneTip.contains(ael)) {
+      hideZoneTip();
+    }
+  }
+
+  function afterZoneStructural() {
+    advDirty = true;
+    mark();
+    notify('input');
+  }
+
+  function finishZoneStyle(undo, redo) {
+    pushUndo({ undo: undo, redo: redo });
+    advDirty = true;
+    notify('input');
+  }
+
+  function ensureZoneHandle() {
+    if (zoneHandle && zoneHandle.isConnected) { return zoneHandle; }
+    zoneHandle = document.createElement('div');
+    zoneHandle.className = 'ed-zone-handle';
+    zoneHandle.setAttribute('data-ed-injected', '1');
+    zoneHandle.addEventListener('mousedown', function (e) {
+      if (!altZones || advOn || e.button !== 0 || !zoneHover) { return; }
+      e.preventDefault();
+      e.stopPropagation();
+      var r = zoneHover.getBoundingClientRect();
+      zoneDrag = { mode: 'resize', zone: zoneHover, sx: e.clientX, sy: e.clientY,
+        w: r.width, h: r.height, moved: false,
+        sw: zoneHover.style.width || '', sh: zoneHover.style.height || '' };
+    });
+    document.body.appendChild(zoneHandle);
+    return zoneHandle;
+  }
+
+  function placeZoneHandle(zone) {
+    var h = ensureZoneHandle();
+    var r = zone.getBoundingClientRect();
+    h.style.display = 'block';
+    h.style.left = Math.max(0, Math.round(r.right - 7)) + 'px';
+    h.style.top = Math.max(0, Math.round(r.bottom - 7)) + 'px';
+  }
+
+  function ensureDropLine() {
+    if (dropLine && dropLine.isConnected) { return dropLine; }
+    dropLine = document.createElement('div');
+    dropLine.className = 'ed-drop-line';
+    dropLine.setAttribute('data-ed-injected', '1');
+    document.body.appendChild(dropLine);
+    return dropLine;
+  }
+
+  /* la balise de la zone change : attributs et contenu suivent */
+  function convertZoneTag(zone, tagUpper) {
+    var nu = document.createElement(tagUpper);
+    Array.prototype.slice.call(zone.attributes).forEach(function (a) {
+      nu.setAttribute(a.name, a.value);
+    });
+    while (zone.firstChild) { nu.appendChild(zone.firstChild); }
+    if (zone.parentNode) { zone.parentNode.replaceChild(nu, zone); }
+    var i = zones.indexOf(zone);
+    if (i !== -1) { zones[i] = nu; }
+    if (lockedSet.has(zone)) { lockedSet.delete(zone); lockedSet.add(nu); }
+    return nu;
+  }
+
+  function applyZoneTag(zone, newTagUpper) {
+    var oldTag = zone.tagName;
+    if (oldTag === newTagUpper) { return zone; }
+    var holder = { el: convertZoneTag(zone, newTagUpper) };
+    pushUndo({
+      undo: function () { holder.el = convertZoneTag(holder.el, oldTag); },
+      redo: function () { holder.el = convertZoneTag(holder.el, newTagUpper); }
+    });
+    afterZoneStructural();
+    return holder.el;
+  }
+
+  /* familles utilisables : celles du document, plus une liste de base */
+  function collectZoneFonts() {
+    var fam = {}, out = [];
+    function add(name) {
+      name = String(name || '').replace(/["']/g, '').trim();
+      if (name && !fam[name]) { fam[name] = 1; out.push(name); }
+    }
+    try {
+      if (document.fonts && document.fonts.forEach) {
+        document.fonts.forEach(function (f) { add(f.family); });
+      }
+    } catch (err) { /* jsdom : pas de police chargee */ }
+    FONTS_BASE.forEach(add);
+    return out;
+  }
+
+  /* Local Font Access (Chromium) : complete la liste a la demande */
+  function askLocalFonts() {
+    if (zoneFontsAsked) { return; }
+    zoneFontsAsked = true;
+    try {
+      if (!window.queryLocalFonts) { return; }
+      window.queryLocalFonts().then(function (list) {
+        var fam = {};
+        (list || []).forEach(function (f) { fam[f.family] = 1; });
+        zoneFonts = Object.keys(fam).sort(function (a, b) { return a.localeCompare(b); });
+        if (altZones && zoneTip && zoneTip.zone) {
+          buildZoneTip(zoneTip.zone);
+          positionZoneTip(zoneTip.zone);
+        }
+      }).catch(function () { /* permission refusee : liste courante conservee */ });
+    } catch (err) { /* environnement sans API */ }
+  }
+
+  function ensureZoneTip() {
+    if (zoneTip && zoneTip.isConnected) { return zoneTip; }
+    zoneTip = document.createElement('div');
+    zoneTip.className = 'ed-zonetip';
+    zoneTip.setAttribute('data-ed-injected', '1');
+    zoneTip.addEventListener('mousedown', function (ev) { ev.stopPropagation(); });
+    zoneTip.addEventListener('click', function (ev) { ev.stopPropagation(); });
+    zoneTip.addEventListener('focusout', function (ev) {
+      if (altZones) { return; }
+      if (ev.relatedTarget && zoneTip.contains(ev.relatedTarget)) { return; }
+      hideZoneTip();
+    });
+    document.body.appendChild(zoneTip);
+    return zoneTip;
+  }
+
+  function buildZoneTip(zone) {
+    var tip = ensureZoneTip();
+    tip.zone = zone;
+    tip.textContent = '';
+    var comp = {};
+    try { comp = window.getComputedStyle(zone) || {}; } catch (err) { /* jsdom */ }
+
+    /* taille : H1 a H6, ou libre en px */
+    var rowSize = document.createElement('div');
+    rowSize.className = 'zt-row';
+    var lSize = document.createElement('span');
+    lSize.className = 'zt-l';
+    lSize.textContent = ztLabels.size + ' :';
+    var selSize = document.createElement('select');
+    selSize.className = 'zt-size';
+    [['normal', ztLabels.normal], ['h1', 'H1'], ['h2', 'H2'], ['h3', 'H3'],
+     ['h4', 'H4'], ['h5', 'H5'], ['h6', 'H6'], ['custom', ztLabels.custom]]
+      .forEach(function (o) {
+        var op = document.createElement('option');
+        op.value = o[0];
+        op.textContent = o[1];
+        selSize.appendChild(op);
+      });
+    var tag = (zone.tagName || '').toLowerCase();
+    if (tag === 'h1' || tag === 'h2' || tag === 'h3' || tag === 'h4' ||
+        tag === 'h5' || tag === 'h6') { selSize.value = tag; }
+    else if (zone.style.fontSize) { selSize.value = 'custom'; }
+    else { selSize.value = 'normal'; }
+    var inPx = document.createElement('input');
+    inPx.type = 'number';
+    inPx.min = '1';
+    inPx.step = '1';
+    inPx.className = 'zt-px';
+    if (zone.style.fontSize) { inPx.value = parseFloat(zone.style.fontSize) || ''; }
+    inPx.placeholder = String(parseInt(comp.fontSize, 10) || 16);
+    selSize.addEventListener('change', function () {
+      var z = tip.zone;
+      if (!z) { return; }
+      if (selSize.value === 'custom') {
+        inPx.focus();
+        try { inPx.select(); } catch (err) { /* jsdom */ }
+        return;
+      }
+      var target = selSize.value === 'normal' ? 'P' : selSize.value.toUpperCase();
+      var nu = applyZoneTag(z, target);
+      tip.zone = nu;
+      zoneHover = nu;
+      buildZoneTip(nu);
+      positionZoneTip(nu);
+      placeZoneHandle(nu);
+    });
+    function applyPx() {
+      var z = tip.zone;
+      if (!z) { return; }
+      var n = Math.round(parseFloat(inPx.value));
+      if (!(n >= 1 && n <= 400)) { return; }
+      var before = z.style.fontSize;
+      var val = n + 'px';
+      if (before === val) { return; }
+      z.style.fontSize = val;
+      finishZoneStyle(function () { z.style.fontSize = before; },
+                       function () { z.style.fontSize = val; });
+      selSize.value = 'custom';
+    }
+    inPx.addEventListener('change', applyPx);
+    inPx.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter') { ev.preventDefault(); applyPx(); }
+    });
+    rowSize.appendChild(lSize);
+    rowSize.appendChild(selSize);
+    rowSize.appendChild(inPx);
+    tip.appendChild(rowSize);
+
+    /* police : familles du document, puis installees si l API est la */
+    var rowFont = document.createElement('div');
+    rowFont.className = 'zt-row';
+    var lFont = document.createElement('span');
+    lFont.className = 'zt-l';
+    lFont.textContent = ztLabels.font + ' :';
+    var selFont = document.createElement('select');
+    selFont.className = 'zt-font';
+    var curFam = String(comp.fontFamily || '').split(',')[0].replace(/["']/g, '').trim();
+    var docFams = collectZoneFonts();
+    if (curFam && docFams.indexOf(curFam) === -1) { docFams.unshift(curFam); }
+    function fillFonts() {
+      selFont.textContent = '';
+      var seen = {};
+      function grp(label, list) {
+        var g = document.createElement('optgroup');
+        g.label = label;
+        (list || []).forEach(function (f) {
+          if (!f || seen[f]) { return; }
+          seen[f] = 1;
+          var o = document.createElement('option');
+          o.value = f;
+          o.textContent = f;
+          g.appendChild(o);
+        });
+        if (g.firstChild) { selFont.appendChild(g); }
+      }
+      grp(ztLabels.fontsDoc, docFams);
+      grp(ztLabels.fontsLocal, zoneFonts);
+      if (curFam && seen[curFam]) { selFont.value = curFam; }
+    }
+    fillFonts();
+    selFont.addEventListener('mousedown', function () { askLocalFonts(); });
+    selFont.addEventListener('change', function () {
+      var z = tip.zone;
+      if (!z || !selFont.value) { return; }
+      var before = z.style.fontFamily;
+      var val = '"' + selFont.value + '"';
+      z.style.fontFamily = val;
+      finishZoneStyle(function () { z.style.fontFamily = before; },
+                       function () { z.style.fontFamily = val; });
+    });
+    rowFont.appendChild(lFont);
+    rowFont.appendChild(selFont);
+    tip.appendChild(rowFont);
+
+    /* alignement : quatre etats */
+    var rowAl = document.createElement('div');
+    rowAl.className = 'zt-row';
+    var lAl = document.createElement('span');
+    lAl.className = 'zt-l';
+    lAl.textContent = ztLabels.align + ' :';
+    [['left', ztLabels.alignL], ['center', ztLabels.alignC],
+     ['right', ztLabels.alignR], ['justify', ztLabels.alignJ]].forEach(function (a) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'zt-btn zt-align';
+      b.textContent = a[1].charAt(0);
+      b.title = a[1];
+      b.setAttribute('data-align', a[0]);
+      if (String(comp.textAlign || '').indexOf(a[0]) === 0) { b.classList.add('is-on'); }
+      b.addEventListener('mousedown', function (ev) { ev.preventDefault(); ev.stopPropagation(); });
+      b.addEventListener('click', function (ev) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        var z = tip.zone;
+        if (!z) { return; }
+        if (z.style.textAlign === a[0]) { return; }
+        var before = z.style.textAlign;
+        z.style.textAlign = a[0];
+        finishZoneStyle(function () { z.style.textAlign = before; },
+                         function () { z.style.textAlign = a[0]; });
+        tip.querySelectorAll('.zt-align').forEach(function (btn) {
+          btn.classList.toggle('is-on', btn === b);
+        });
+      });
+      rowAl.appendChild(b);
+    });
+    rowAl.insertBefore(lAl, rowAl.firstChild);
+    tip.appendChild(rowAl);
+
+    /* commentaire de zone : ancre sur le bloc entier, pas sur un mot */
+    var rowCmt = document.createElement('div');
+    rowCmt.className = 'zt-row zt-cmt';
+    var lCmt = document.createElement('span');
+    lCmt.className = 'zt-l';
+    lCmt.textContent = ztLabels.cmt + ' :';
+    var btnCmt = document.createElement('button');
+    btnCmt.type = 'button';
+    btnCmt.className = 'zt-btn zt-cmt-btn';
+    var cid = zone.getAttribute('data-ed-c');
+    if (cid) {
+      btnCmt.textContent = ztLabels.cmtView;
+      btnCmt.addEventListener('click', function (ev) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        notify('comment-click', { id: cid });
+      });
+    } else {
+      btnCmt.textContent = ztLabels.cmtNew;
+      btnCmt.addEventListener('click', function (ev) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        var z = tip.zone;
+        if (!z) { return; }
+        if (z.hasAttribute('data-ed-c')) {
+          notify('comment-click', { id: z.getAttribute('data-ed-c') });
+          return;
+        }
+        cmtSavedRange = null;
+        cmtSavedZone = z;
+        hideSelBar();
+        var top = null;
+        try { top = z.getBoundingClientRect().top; } catch (err) { top = null; }
+        notify('comment-request', { top: top });
+      });
+    }
+    rowCmt.appendChild(lCmt);
+    rowCmt.appendChild(btnCmt);
+    tip.appendChild(rowCmt);
+    return tip;
+  }
+
+  function positionZoneTip(zone) {
+    if (!zoneTip) { return; }
+    var r = zone.getBoundingClientRect();
+    var vw = window.innerWidth || 1200, vh = window.innerHeight || 800;
+    var tw = zoneTip.offsetWidth || 260, th = zoneTip.offsetHeight || 170;
+    var left = Math.min(Math.max(8, r.left), Math.max(8, vw - tw - 8));
+    var top = r.bottom + 8;
+    if (top + th > vh - 8 && r.top - th - 8 >= 8) { top = r.top - th - 8; }
+    zoneTip.style.left = Math.round(left) + 'px';
+    zoneTip.style.top = Math.round(top) + 'px';
+  }
+
+  function showZoneTip(zone) {
+    if (!zoneTip || zoneTip.zone !== zone) { buildZoneTip(zone); }
+    zoneTip.style.display = 'flex';
+    positionZoneTip(zone);
+  }
+
+  /* survol : poignee et infobulle suivent la zone sous le pointeur */
+  document.addEventListener('mousemove', function (e) {
+    if (!altZones || advOn) { return; }
+    if (zoneDrag) { zoneDragMove(e); return; }
+    if (e.target && e.target.closest && e.target.closest('[data-ed-injected]')) {
+      cancelZoneHide();
+      return;
+    }
+    var z = e.target && e.target.closest ? e.target.closest('.ed-zone') : null;
+    if (z) {
+      cancelZoneHide();
+      zoneHover = z;
+      placeZoneHandle(z);
+      showZoneTip(z);
+      return;
+    }
+    scheduleZoneHide();
+  });
+
+  /* Alt + clic sur une zone : deplacement du bloc */
+  document.addEventListener('mousedown', function (e) {
+    if (!altZones || advOn || e.button !== 0) { return; }
+    if (e.target && e.target.closest && e.target.closest('[data-ed-injected]')) { return; }
+    var z = e.target && e.target.closest ? e.target.closest('.ed-zone') : null;
+    if (!z) { return; }
+    e.preventDefault();          /* pas de caret : Alt pilote le bloc */
+    zoneDrag = { mode: 'move', zone: z, sx: e.clientX, sy: e.clientY,
+      origParent: z.parentNode, origNext: z.nextSibling, moved: false, ref: null };
+    zoneHover = z;
+  });
+
+  function zoneDragMove(e) {
+    var d = zoneDrag;
+    if (!d) { return; }
+    var dx = e.clientX - d.sx, dy = e.clientY - d.sy;
+    if (!d.moved) {
+      if (Math.abs(dx) < 4 && Math.abs(dy) < 4) { return; }
+      d.moved = true;
+      d.zone.classList.add('ed-zone-src');
+    }
+    if (d.mode === 'resize') {
+      d.zone.style.width = Math.max(8, Math.round(d.w + dx)) + 'px';
+      d.zone.style.height = Math.max(8, Math.round(d.h + dy)) + 'px';
+      placeZoneHandle(d.zone);
+      positionZoneTip(d.zone);
+      return;
+    }
+    var cont = d.origParent;
+    if (!cont) { return; }
+    var disp = '';
+    try { disp = (window.getComputedStyle(cont) || {}).display || ''; } catch (err) { disp = ''; }
+    var horiz = disp.indexOf('flex') !== -1 || disp.indexOf('grid') !== -1;
+    var kids = Array.prototype.filter.call(cont.children, function (k) {
+      return k !== d.zone && !k.hasAttribute('data-ed-injected');
+    });
+    var ref = null;
+    for (var i = 0; i < kids.length; i++) {
+      var r = kids[i].getBoundingClientRect();
+      if (r.height <= 0 && r.width <= 0) { continue; }
+      var before = horiz ? (e.clientX < r.left + r.width / 2)
+                         : (e.clientY < r.top + r.height / 2);
+      if (before) { ref = kids[i]; break; }
+    }
+    d.ref = ref;
+    var cr = cont.getBoundingClientRect();
+    var dl = ensureDropLine();
+    dl.style.display = 'block';
+    if (horiz) {
+      var lx = ref ? ref.getBoundingClientRect().left - 2
+        : (kids.length ? kids[kids.length - 1].getBoundingClientRect().right + 2 : cr.left);
+      dl.style.left = Math.round(lx) + 'px';
+      dl.style.top = Math.round(cr.top) + 'px';
+      dl.style.width = '3px';
+      dl.style.height = Math.max(12, Math.round(cr.height)) + 'px';
+    } else {
+      var ly = ref ? ref.getBoundingClientRect().top - 2
+        : (kids.length ? kids[kids.length - 1].getBoundingClientRect().bottom + 2 : cr.top);
+      dl.style.left = Math.round(cr.left) + 'px';
+      dl.style.top = Math.round(ly) + 'px';
+      dl.style.width = Math.max(12, Math.round(cr.width)) + 'px';
+      dl.style.height = '3px';
+    }
+  }
+
+  document.addEventListener('mouseup', function (e) {
+    if (!zoneDrag) { return; }
+    var d = zoneDrag;
+    zoneDrag = null;
+    d.zone.classList.remove('ed-zone-src');
+    hideDropLine();
+    if (!d.moved) { return; }
+    if (d.mode === 'resize') {
+      var zone = d.zone;
+      var nw = zone.style.width, nh = zone.style.height;
+      if (nw === d.sw && nh === d.sh) { return; }
+      finishZoneStyle(function () { zone.style.width = d.sw; zone.style.height = d.sh; },
+                      function () { zone.style.width = nw; zone.style.height = nh; });
+    } else {
+      var cont = d.origParent;
+      var mz = d.zone;
+      if (!cont || !mz.parentNode) { return; }
+      if ((d.ref === null && mz === cont.lastElementChild) ||
+          (d.ref && mz.nextSibling === d.ref)) { return; }
+      var origParent = d.origParent, origNext = d.origNext, newRef = d.ref;
+      cont.insertBefore(mz, d.ref || null);
+      pushUndo({
+        undo: function () {
+          if (origNext && origNext.parentNode === origParent) { origParent.insertBefore(mz, origNext); }
+          else { origParent.appendChild(mz); }
+        },
+        redo: function () {
+          if (newRef && newRef.parentNode === cont) { cont.insertBefore(mz, newRef); }
+          else { cont.appendChild(mz); }
+        }
+      });
+      afterZoneStructural();
+    }
+    if (!altZones) {
+      zoneHover = null;
+      hideZoneHandle();
+      hideZoneTip();
+    } else {
+      zoneHover = d.zone;
+      placeZoneHandle(d.zone);
+      showZoneTip(d.zone);
+    }
+  });
+
+  /* Alt relache, perte de focus : la prise en main s arrete */
+  document.addEventListener('keyup', function (e) {
+    if (e.key === 'Alt' && altZones) { e.preventDefault(); endAltZones(false); }
+  }, true);
+  window.addEventListener('blur', function () {
+    if (altZones) { endAltZones(true); }
+  });
+  document.addEventListener('scroll', function () {
+    if (altZones && !zoneDrag && zoneHover) {
+      placeZoneHandle(zoneHover);
+      positionZoneTip(zoneHover);
+    }
+  }, true);
+  window.addEventListener('resize', function () {
+    if (altZones && !zoneDrag && zoneHover) {
+      placeZoneHandle(zoneHover);
+      positionZoneTip(zoneHover);
+    }
+  });
 
   function serialize() {
     var clone = document.documentElement.cloneNode(true);
