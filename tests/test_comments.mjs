@@ -191,13 +191,13 @@ function poseAncre(w, id) {
 
 /* 9. cohérence des sources : version, auteur, panneau, suite de tests */
 {
-  assert.ok(appSrc.includes("var VERSION = '1.44';"), 'version 1.44 dans app.js');
+  assert.ok(appSrc.includes("var VERSION = '1.45';"), 'version 1.45 dans app.js');
   assert.ok(appSrc.includes('Capitaine Haddock'), 'personnages de Tintin présents');
   assert.ok(!appSrc.includes('commentsMargin'), 'la colonne remplace la marge');
   assert.ok(appSrc.includes("selComment: t('sel-comment')"), 'i18n du bouton Commenter');
   assert.ok(idxSrc.includes('id="ed-author"'), 'champ auteur dans le header');
   assert.ok(idxSrc.includes('id="ed-comments"'), 'panneau commentaires dans la scène');
-  assert.ok(idxSrc.includes('style.css?v=1.44'), 'cache-busting 1.44');
+  assert.ok(idxSrc.includes('style.css?v=1.45'), 'cache-busting 1.45');
   assert.ok(cssSrc.includes('.ed-cmt-llm'), 'teinte des commentaires llm');
   assert.ok(cssSrc.includes('#ed-author-wrap'), 'style du champ auteur');
   assert.ok(pkgSrc.includes('tests/test_comments.mjs'), 'suite : test_comments branché');
