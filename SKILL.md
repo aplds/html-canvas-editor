@@ -47,10 +47,15 @@ Cinq zones :
 - « assets » : formes graphiques réutilisables (le plus souvent du SVG
   inline) ; l'utilisateur les insère depuis la bibliothèque de l'outil.
 - « history » : branches (nom + version de tête) et versions (commits).
-  Chaque version embarque un **snapshot complet** du corps HTML. Chaque commit
-  porte un attribut « v » : le numéro de version du document, croissant, affiché
-  par l'outil et repris dans les noms des fichiers téléchargés (« nom-v3.xml »,
-  « nom-v3.html »).
+  Chaque version embarque le corps HTML : en clair dans le CDATA pour la
+  première (la racine, celle qu'un agent écrit à la main), en delta binaire
+  compressé pour les suivantes (attribut « base » = commit de référence,
+  CDATA en base64) ; l'outil encode tout l'historique après le premier
+  commit, ce qui garde le fichier compact. Chaque commit porte un attribut
+  « v » : le numéro de version du document, croissant, affiché par l'outil
+  et repris dans les noms des fichiers téléchargés (« nom-v3.xml »,
+  « nom-v3.html »). Un agent ne produit que le commit racine, avec le corps
+  complet en clair.
 - « comments » : commentaires ancrés dans le corps (le passage porte
   l'ancre <span data-ed-c="kN">). Un commentaire ouvert est un ticket :
   un agent y répond (reply), puis le clore (closed="true", la réponse de
