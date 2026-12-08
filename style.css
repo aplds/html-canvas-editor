@@ -350,19 +350,28 @@ body.ed-dark #ed-empty code { background: var(--hover); }
   font-size: 14px;
 }
 #ed-btn-hist-close { margin-left: auto; }
-#ed-hist-branches {
-  display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
-  padding: 10px 14px; border-bottom: 1px solid var(--line);
-}
-.ed-hist-chip {
+/* etiquettes des troncs (vue historique) : clic pour basculer */
+.ed-trunk-tag {
+  position: absolute; transform: translateX(-50%);
   border: 1px solid var(--line); border-radius: 999px;
-  background: transparent; color: var(--ink);
-  padding: 4px 12px; font-size: 13px; min-height: 28px; cursor: pointer;
+  background: var(--panel); color: var(--ink);
+  padding: 3px 12px; font-size: 12px; min-height: 22px;
+  cursor: pointer; white-space: nowrap;
 }
-.ed-hist-chip:hover { border-color: var(--line-strong); background: var(--hover); }
-.ed-hist-chip.ed-on {
-  color: var(--accent); background: var(--brand-soft); border-color: transparent;
+.ed-trunk-tag:hover { border-color: var(--line-strong); background: var(--hover); }
+.ed-trunk-tag.ed-on {
+  color: var(--accent); background: var(--brand-soft); border-color: transparent; font-weight: 600;
 }
+/* un tronc de plus : bouton d'accroche d'une nouvelle branche */
+.ed-trunk-plus {
+  position: absolute; transform: translate(-50%, -50%);
+  width: 36px; height: 36px; border-radius: 999px;
+  border: 1.5px dashed var(--line-strong); background: var(--panel);
+  color: var(--ink); font-size: 18px; line-height: 1; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+}
+.ed-trunk-plus:hover { border-color: var(--accent); color: var(--accent); background: var(--hover); }
+body.ed-dark .ed-trunk-plus { background: transparent; }
 #ed-hist-versions { overflow: auto; padding: 18px 22px 26px; }
 .ed-node-card {
   position: absolute; transform: translateY(-50%);
@@ -391,11 +400,12 @@ body.ed-dark #ed-empty code { background: var(--hover); }
 .ed-hist-svg .ed-g-tagbg { fill: var(--panel); stroke: var(--line); }
 .ed-hist-svg .ed-g-tagbg.ed-on { stroke: var(--accent); }
 .ed-hist-svg .ed-g-tag { fill: var(--ink); font-size: 12px; font-family: inherit; }
+.ed-hist-svg .ed-g-fork { stroke: var(--accent); fill: none; stroke-width: 1.5; }
+.ed-hist-svg .ed-g-forkhead { fill: var(--accent); stroke: none; }
 .ed-hist-svg .ed-g-tag.ed-on { fill: var(--accent); }
 /* vue comparaison : rendus cote a cote + diff surligne */
 #ed-hist-card.ed-comparing { width: 100%; height: 100%; max-height: 100%; }
 #ed-hist.ed-full { padding: 8px; }
-#ed-hist-card.ed-comparing > #ed-hist-branches,
 #ed-hist-card.ed-comparing > #ed-hist-versions { display: none; }
 #ed-hist-compare { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 #ed-hist-compare[hidden] { display: none; }
