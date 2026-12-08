@@ -365,15 +365,28 @@ body.ed-dark #ed-empty code { background: var(--hover); }
 #ed-hist-versions { overflow: auto; padding: 8px 14px 14px; }
 .ed-hist-row {
   display: flex; align-items: center; gap: 10px;
-  padding: 10px 2px; border-bottom: 1px solid var(--line);
+  padding: 4px 6px; height: 46px; box-sizing: border-box;
+  border-bottom: 1px solid var(--line);
   font-size: 13px;
 }
 .ed-hist-row:last-child { border-bottom: none; }
 .ed-hist-meta { flex: 1; min-width: 0; }
 .ed-hist-note { font-weight: 600; }
-.ed-hist-sub { color: var(--muted); font-size: 13px; margin-top: 2px; }
+.ed-hist-sub { color: var(--muted); font-size: 12px; margin-top: 1px; }
 .ed-hist-acts { display: flex; gap: 6px; flex-shrink: 0; }
 .ed-hist-trunc { padding: 8px 2px 2px; font-size: 13px; color: var(--muted); }
+/* arbre git de la vue historique */
+.ed-hist-graph { position: relative; }
+.ed-hist-svg { position: absolute; left: 0; top: 0; pointer-events: none; }
+.ed-hist-svg .ed-g-line { stroke: currentColor; fill: none; stroke-width: 1.4; }
+.ed-hist-svg .ed-g-node { fill: var(--panel); stroke: currentColor; stroke-width: 1.5; }
+.ed-hist-svg .ed-g-node.ed-on { fill: currentColor; }
+.ed-hist-svg .ed-g-num { fill: var(--ink); font-size: 10px; text-anchor: middle; font-family: inherit; }
+.ed-hist-svg .ed-g-num.ed-on { fill: var(--panel); }
+.ed-hist-svg .ed-g-tagbg { fill: var(--panel); stroke: var(--line); }
+.ed-hist-svg .ed-g-tagbg.ed-on { stroke: var(--accent); }
+.ed-hist-svg .ed-g-tag { fill: var(--ink); font-size: 10px; font-family: inherit; }
+.ed-hist-svg .ed-g-tag.ed-on { fill: var(--accent); }
 #ed-hist .ed-muted { margin: 14px 0; }
 body.ed-dark #ed-hist-card { box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55); }
 

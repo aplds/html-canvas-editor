@@ -196,12 +196,12 @@ function charge() {
 
 /* 9. le numéro de version figure dans les noms de fichiers et l interface */
 {
-  assert.ok(appSrc.includes("var VERSION = '1.39';"), 'version 1.39 dans app.js');
+  assert.ok(appSrc.includes("var VERSION = '1.40';"), 'version 1.40 dans app.js');
   assert.ok(appSrc.includes("-v' + CanvasXML.versionOf(state.hist)"), 'suffixe -vN dans les noms de fichiers');
   assert.ok(appSrc.includes('CanvasXML.commitNum(c)'), 'numéro affiché dans l historique');
   assert.ok(injectSrc.includes('function baseline()'), 'api baseline de l iframe');
   assert.ok(appSrc.includes('ld.baseline()'), 'etat modifie reinitialise au save');
-  assert.equal(idxSrc.split('?v=1.39').length - 1, 3, 'cache-busting 1.39 partout');
+  assert.equal(idxSrc.split('?v=1.40').length - 1, 3, 'cache-busting 1.40 partout');
 }
 
 /* 10. delta binaire : primitives diff/apply */
@@ -268,4 +268,14 @@ function charge() {
   assert.equal(mb.commits[1].body, '', 'delta orphelin : commit vide, pas de crash');
 }
 
-console.log('OK — 12 groupes de tests du format XML passés.');
+/* 13. vue historique : arbre git */
+{
+  const cssSrc = readFileSync('style.css', 'utf8');
+  assert.ok(appSrc.includes('createElementNS'), 'graphe svg dans renderHist');
+  assert.ok(appSrc.includes('ed-g-node'), 'noeuds du graphe');
+  assert.ok(appSrc.includes('ed-hist-graph'), 'conteneur du graphe');
+  assert.ok(cssSrc.includes('.ed-hist-svg'), 'css du svg rails');
+  assert.ok(cssSrc.includes('.ed-g-line'), 'css des liaisons');
+}
+
+console.log('OK — 13 groupes de tests du format XML passés.');
