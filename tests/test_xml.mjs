@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 
 const xmlSrc = readFileSync('xml.js', 'utf8');
+const appSrc = readFileSync('app.js', 'utf8');
+const idxSrc = readFileSync('index.html', 'utf8');
 
 function charge() {
   const dom = new JSDOM('<!DOCTYPE html><html><body></body></html>', { runScripts: 'outside-only' });
@@ -165,4 +167,38 @@ function charge() {
   assert.ok(X.serialize(m3).includes('html-canvas-editor/SKILL.md'), 'prompt vide : défaut réinjecté');
 }
 
-console.log('OK — 7 groupes de tests du format XML passés.');
+/* 8. numérotation des versions : attribut v, versionOf, monotonicité après élagage */
+{
+  const w = charge(), X = w.CanvasXML;
+  const m = X.makeModel('Doc', '<!DOCTYPE html><html><body><p>Un</p></body></html>');
+  const c1 = X.commit(m, m.body, 'première', 'user');
+  assert.equal(c1.v, 1, 'premier commit : v1');
+  const c2 = X.commit(m, '<!DOCTYPE html><html><body><p>Deux</p></body></html>', 'deuxième', 'user');
+  assert.equal(c2.v, 2, 'deuxième commit : v2');
+  assert.equal(X.versionOf(m), 2, 'version courante : tête de branche');
+  assert.equal(X.commitNum(c2), 2, 'commitNum explicite');
+  const xml = X.serialize(m);
+  assert.ok(xml.includes('<commit id="c1" v="1"'), 'attribut v sérialisé');
+  const back = X.parse(xml, w);
+  assert.equal(X.versionOf(back), 2, 'aller-retour : version conservée');
+  /* ancien fichier sans v : numéro déduit de l id */
+  const old = X.parse(xml.replace(/ v="\d+"/g, ''), w);
+  assert.equal(X.versionOf(old), 2, 'ancien format : numéro déduit de l id');
+  /* élagage : la numérotation reste monotone, pas de réutilisation */
+  for (let i = 3; i <= 12; i++) {
+    X.commit(m, '<!DOCTYPE html><html><body><p>' + i + '</p></body></html>', 'v' + i, 'user', 10);
+  }
+  const c13 = X.commit(m, '<!DOCTYPE html><html><body><p>13</p></body></html>', 'v13', 'user', 10);
+  assert.equal(c13.v, 13, 'numérotation monotone après élagage');
+  assert.equal(X.versionOf(m), 13, 'version courante après élagage');
+}
+
+/* 9. le numéro de version figure dans les noms de fichiers et l interface */
+{
+  assert.ok(appSrc.includes("var VERSION = '1.36';"), 'version 1.36 dans app.js');
+  assert.ok(appSrc.includes("-v' + CanvasXML.versionOf(state.hist)"), 'suffixe -vN dans les noms de fichiers');
+  assert.ok(appSrc.includes('CanvasXML.commitNum(c)'), 'numéro affiché dans l historique');
+  assert.equal(idxSrc.split('?v=1.36').length - 1, 3, 'cache-busting 1.36 partout');
+}
+
+console.log('OK — 9 groupes de tests du format XML passés.');

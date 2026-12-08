@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.35';
+  var VERSION = '1.36';
 
   /* résolu relativement au script (pas à la page) : fiable quel que soit le dossier */
   var INJECT_URL = new URL('inject.js',
@@ -137,9 +137,9 @@
       'resume-t': 'Brouillon non exporté du ',
       'resume-x-t': 'Oublier ce brouillon local',
       'btn-save': 'Enregistrer',
-      'btn-save-t': 'T\u00E9l\u00E9charger le fichier de travail .xml et cr\u00E9er une version : chaque enregistrement ajoute une version \u00E0 l\u2019historique du document',
-      'saved-new': 'Document enregistr\u00E9 \u2714 (nouvelle version)',
-      'saved-same': 'Document enregistr\u00E9 \u2714',
+      'btn-save-t': 'T\u00E9l\u00E9charger le fichier de travail .xml et cr\u00E9er une version : chaque enregistrement ajoute une version \u00E0 l\u2019historique du document ; le num\u00E9ro de version figure dans le nom du fichier (nom-vN.xml)',
+      'saved-new': 'Document enregistr\u00E9 \u2714 \u2014 nouvelle version',
+      'saved-same': 'Document enregistr\u00E9 \u2714 \u2014 version',
       'btn-hist': 'Historique',
       'btn-hist-t': 'Versions et branches du document : restaurer, bifurquer, basculer',
       'hist-title': 'Historique',
@@ -317,9 +317,9 @@
       'resume-t': 'Unexported draft from ',
       'resume-x-t': 'Discard this local draft',
       'btn-save': 'Save',
-      'btn-save-t': 'Download the .xml working file and create a version: each save adds a version to the document history',
-      'saved-new': 'Document saved \u2714 (new version)',
-      'saved-same': 'Document saved \u2714',
+      'btn-save-t': 'Download the .xml working file and create a version: each save adds a version to the document history; the version number appears in the file name (name-vN.xml)',
+      'saved-new': 'Document saved \u2714 \u2014 new version',
+      'saved-same': 'Document saved \u2714 \u2014 version',
       'btn-hist': 'History',
       'btn-hist-t': 'Document versions and branches: restore, fork, switch',
       'hist-title': 'History',
@@ -1273,7 +1273,8 @@
       setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
       return;
     }
-    downloadBlob(out, sanitizeFileName(state.nom) + '.html');
+    var vexp = CanvasXML.versionOf(state.hist);
+    downloadBlob(out, sanitizeFileName(state.nom) + (vexp > 0 ? '-v' + vexp : '') + '.html');
     state.savedHtml = out;       /* l'état exporté devient la référence d'annulation */
     state.dirty = false;
     el.saveDot.hidden = true;
@@ -1295,9 +1296,10 @@
     el.saveDot.hidden = true;
     state.hist.meta.palette = state.palette && state.palette.length ? state.palette.slice() : null;
     downloadBlob(CanvasXML.serialize(state.hist),
-      sanitizeFileName(state.nom || 'document') + '.xml', 'application/xml;charset=utf-8');
+      sanitizeFileName(state.nom || 'document') + '-v' + CanvasXML.versionOf(state.hist) + '.xml',
+      'application/xml;charset=utf-8');
     autoSaveClear();             /* le fichier de travail est sorti */
-    toast(c ? t('saved-new') : t('saved-same'));
+    toast((c ? t('saved-new') : t('saved-same')) + ' v' + CanvasXML.versionOf(state.hist));
   }
 
   /* Export PDF : copie propre + impression ; le navigateur embarque les
@@ -1334,6 +1336,8 @@
     var ld = frameLD();
     var n = ld ? ld.zoneCount() : 0;
     var parts = [n + (n > 1 ? t('zones-p') : t('zone-s'))];
+    var vst = state.hist ? CanvasXML.versionOf(state.hist) : 0;
+    if (vst > 0) { parts.unshift('v' + vst); }
     if (ld && ld.isDirty()) {
       parts.push(ld.edited() + t('modified'));
       parts.push(t('not-exported'));
@@ -1988,7 +1992,7 @@
       sub.className = 'ed-hist-sub';
       var when = '';
       try { when = new Date(c.time).toLocaleString(state.lang === 'en' ? 'en-US' : 'fr-FR'); } catch (e) { /* repli */ }
-      sub.textContent = c.id + ' \u00B7 ' + when + ' \u00B7 ' + c.by;
+      sub.textContent = 'v' + CanvasXML.commitNum(c) + ' \u00B7 ' + when + ' \u00B7 ' + c.by;
       meta.appendChild(note); meta.appendChild(sub);
       var acts = document.createElement('div');
       acts.className = 'ed-hist-acts';

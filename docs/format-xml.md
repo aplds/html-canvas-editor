@@ -73,6 +73,10 @@ Branches (« branch ») :
 Versions (« commit ») :
 
 - id : c + entier, unique, croissant ;
+- v : numéro de version du document, entier croissant (déduit de l'id pour
+  les fichiers anciens sans v) ; affiché par l'outil dans la barre d'état et
+  l'Historique, et inclus dans les noms des fichiers téléchargés
+  (« nom-v3.xml », « nom-v3.html ») ;
 - parent : id de la version parente, chaîne vide pour une racine ;
 - time : ISO 8601 ;
 - by : auteur — « user » ou « agent:nom » (recommandé pour un agent) ;
@@ -169,7 +173,7 @@ règle.
       <assets/>
       <history current="main">
         <branch name="main" head="c1"/>
-        <commit id="c1" parent="" time="2026-12-02T12:00:00.000Z" by="agent:redaction" note="Première version"><![CDATA[<!DOCTYPE html><html><body><p>Bonjour</p></body></html>]]></commit>
+        <commit id="c1" v="1" parent="" time="2026-12-02T12:00:00.000Z" by="agent:redaction" note="Première version"><![CDATA[<!DOCTYPE html><html><body><p>Bonjour</p></body></html>]]></commit>
       </history>
       <comments>
         <comment id="k1" author="Tintin" role="human" created="2026-12-07T10:00:00.000Z" closed="true"><text><![CDATA[Vérifier le titre]]></text><reply id="k2" role="llm" created="2026-12-07T11:00:00.000Z" closing="true"><![CDATA[Corrigé dans la version c1]]></reply></comment>

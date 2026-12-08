@@ -119,6 +119,7 @@ var CanvasXML = (function () {
     childrenBy(histEl, 'commit').forEach(function (c) {
       model.commits.push({
         id: c.getAttribute('id') || '',
+        v: parseInt(c.getAttribute('v'), 10) || 0,
         parent: c.getAttribute('parent') || '',
         time: c.getAttribute('time') || '',
         by: c.getAttribute('by') || 'user',
@@ -199,7 +200,7 @@ var CanvasXML = (function () {
       L.push('    <branch name="' + escAttr(b.name) + '" head="' + escAttr(b.head || '') + '"/>');
     });
     (m.commits || []).forEach(function (c) {
-      L.push('    <commit id="' + escAttr(c.id) + '" parent="' + escAttr(c.parent || '') +
+      L.push('    <commit id="' + escAttr(c.id) + '" v="' + escAttr(commitNum(c)) + '" parent="' + escAttr(c.parent || '') +
         '" time="' + escAttr(c.time || '') + '" by="' + escAttr(c.by || 'user') +
         '" note="' + escAttr(c.note || '') + '">' + cdata(c.body) + '</commit>');
     });
@@ -253,6 +254,19 @@ var CanvasXML = (function () {
     for (var i = 0; i < cs.length; i++) { if (cs[i].id === id) { return cs[i]; } }
     return null;
   }
+  /* numero de version d un commit : attribut v, ou deduit de l id pour
+     les fichiers de l ancien format (sans v) ; 0 si introuvable */
+  function commitNum(c) {
+    if (!c) { return 0; }
+    if (typeof c.v === 'number' && c.v > 0) { return c.v; }
+    var mm = /^c(\d+)$/.exec(c.id || '');
+    return mm ? parseInt(mm[1], 10) : 0;
+  }
+  /* numero de version courant : tete de la branche courante ; 0 si aucune */
+  function versionOf(model) {
+    var b = branchOf(model, model.current);
+    return b && b.head ? commitNum(commitById(model, b.head)) : 0;
+  }
   function headBody(model) {
     var b = branchOf(model, model.current);
     var c = b && b.head ? commitById(model, b.head) : null;
@@ -292,8 +306,10 @@ var CanvasXML = (function () {
     var head = b.head ? commitById(model, b.head) : null;
     model.body = body;
     if (head && head.body === body) { return null; }
+    var cid = nextId(model);
     var c = {
-      id: nextId(model),
+      id: cid,
+      v: parseInt(cid.slice(1), 10) || 0,
       parent: b.head || '',
       time: new Date().toISOString(),
       by: by || 'user',
@@ -352,6 +368,8 @@ var CanvasXML = (function () {
     headBody: headBody,
     lineage: lineage,
     commit: commit,
+    commitNum: commitNum,
+    versionOf: versionOf,
     addBranch: addBranch,
     prune: prune
   };

@@ -29,7 +29,7 @@ peut vivre dans un fichier canvas.
       </assets>
       <history current="main">
         <branch name="main" head="c1"/>
-        <commit id="c1" parent="" time="2026-12-02T12:00:00.000Z" by="agent:mon-agent" note="Première version"><![CDATA[<!DOCTYPE html><html><body>…</body></html>]]></commit>
+        <commit id="c1" v="1" parent="" time="2026-12-02T12:00:00.000Z" by="agent:mon-agent" note="Première version"><![CDATA[<!DOCTYPE html><html><body>…</body></html>]]></commit>
       </history>
       <body><![CDATA[<!DOCTYPE html><html><body>…corps de travail courant…</body></html>]]></body>
     </document>
@@ -47,7 +47,10 @@ Cinq zones :
 - « assets » : formes graphiques réutilisables (le plus souvent du SVG
   inline) ; l'utilisateur les insère depuis la bibliothèque de l'outil.
 - « history » : branches (nom + version de tête) et versions (commits).
-  Chaque version embarque un **snapshot complet** du corps HTML.
+  Chaque version embarque un **snapshot complet** du corps HTML. Chaque commit
+  porte un attribut « v » : le numéro de version du document, croissant, affiché
+  par l'outil et repris dans les noms des fichiers téléchargés (« nom-v3.xml »,
+  « nom-v3.html »).
 - « comments » : commentaires ancrés dans le corps (le passage porte
   l'ancre <span data-ed-c="kN">). Un commentaire ouvert est un ticket :
   un agent y répond (reply), puis le clore (closed="true", la réponse de
@@ -136,7 +139,7 @@ expose l'historique :
     ED.history.checkout(id)            // restaure une version (sans confirmation)
     ED.history.branch(nom, [depuis])   // crée et active une branche (fork)
     ED.history.switch(nom)             // bascule vers une branche
-    ED.save()                          // enregistre le .xml (téléchargement + version)
+    ED.save()                          // enregistre le .xml (téléchargement + version ; nom du fichier suffixé -vN)
 
 L'API documentaire (marquage des zones, mode avancé) vit dans l'iframe
 sous window.LD ; voir le README du dépôt.
