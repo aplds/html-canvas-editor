@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.39';
+  var VERSION = '1.40';
 
   /* résolu relativement au script (pas à la page) : fiable quel que soit le dossier */
   var INJECT_URL = new URL('inject.js',
@@ -1974,17 +1974,126 @@
     }
     var vs = el.histVersions;
     vs.textContent = '';
-    var lg = CanvasXML.lineage(m, state.histView);
-    if (!lg.length) {
+    var all = (m.commits || []).slice().sort(function (a, b2) {
+      return String(a.time || '') === String(b2.time || '') ? 0 : (String(a.time || '') < String(b2.time || '') ? -1 : 1);
+    });
+    if (!all.length) {
       var p = document.createElement('p');
       p.className = 'ed-muted';
       p.textContent = t('hist-none');
       vs.appendChild(p);
       return;
     }
-    lg.forEach(function (c, i) {
+    if (all[0] && all[0].parent) {
+      var tr0 = document.createElement('div');
+      tr0.className = 'ed-hist-trunc';
+      tr0.textContent = t('hist-trunc');
+      vs.appendChild(tr0);
+    }
+    /* arbre git : un rail (colonne) par lignee, le premier enfant
+       prolonge le rail du parent, les fourches ouvrent un rail libre */
+    var rowOf = {}, railOf = {}, prolonge = {}, lastRow = {};
+    all.forEach(function (c, i) {
+      var rail;
+      if (c.parent && railOf[c.parent] !== undefined && prolonge[c.parent] !== true) {
+        rail = railOf[c.parent];
+        prolonge[c.parent] = true;
+      } else {
+        rail = 0;
+        while (lastRow[rail] !== undefined && lastRow[rail] >= i - 1) { rail++; }
+      }
+      railOf[c.id] = rail;
+      lastRow[rail] = i;
+    });
+    var ROWH = 46, COLW = 26, PADX = 16, R = 10;
+    var nRails = 0;
+    all.forEach(function (c) { nRails = Math.max(nRails, railOf[c.id] + 1); });
+    var xOf = function (rail) { return PADX + rail * COLW; };
+    var yOf = function (row) { return row * ROWH + ROWH / 2; };
+    var curHead = '';
+    (m.branches || []).forEach(function (b) { if (b.name === m.current && b.head) { curHead = b.head; } });
+    /* largeur : les rails puis la place des etiquettes de branches */
+    var mw = 0;
+    (m.branches || []).forEach(function (b) {
+      if (b.head && rowOf[b.head] !== undefined) { mw = Math.max(mw, String(b.name || '').length); }
+    });
+    var graphW = PADX + (nRails - 1) * COLW + R + 2;
+    if (mw) { graphW += 6 + 12 + mw * 7; }
+    var totalH = all.length * ROWH;
+    var NS = 'http://www.w3.org/2000/svg';
+    var svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('class', 'ed-hist-svg');
+    svg.setAttribute('width', graphW);
+    svg.setAttribute('height', totalH);
+    svg.setAttribute('aria-hidden', 'true');
+    /* liaisons parent vers enfant : verticales sur un meme rail,
+       courbes en diagonale pour les fourches */
+    all.forEach(function (c, i) {
+      if (!c.parent || rowOf[c.parent] === undefined) { return; }
+      var xP = xOf(railOf[c.parent]), yP = yOf(rowOf[c.parent]);
+      var xE = xOf(railOf[c.id]), yE = yOf(i);
+      var my = (yP + yE) / 2;
+      var d = (xP === xE)
+        ? 'M ' + xP + ' ' + yP + ' L ' + xE + ' ' + yE
+        : 'M ' + xP + ' ' + yP + ' C ' + xP + ' ' + my + ', ' + xE + ' ' + my + ', ' + xE + ' ' + yE;
+      var path = document.createElementNS(NS, 'path');
+      path.setAttribute('d', d);
+      path.setAttribute('class', 'ed-g-line');
+      svg.appendChild(path);
+    });
+    /* noeuds : cercle vide, numero de version dedans, tete courante remplie */
+    all.forEach(function (c, i) {
+      var x = xOf(railOf[c.id]), y = yOf(i);
+      var on = c.id === curHead;
+      var circle = document.createElementNS(NS, 'circle');
+      circle.setAttribute('cx', x);
+      circle.setAttribute('cy', y);
+      circle.setAttribute('r', R);
+      circle.setAttribute('class', 'ed-g-node' + (on ? ' ed-on' : ''));
+      svg.appendChild(circle);
+      var num = document.createElementNS(NS, 'text');
+      num.setAttribute('x', x);
+      num.setAttribute('y', y + 3.5);
+      num.setAttribute('class', 'ed-g-num' + (on ? ' ed-on' : ''));
+      num.textContent = String(CanvasXML.commitNum(c));
+      svg.appendChild(num);
+    });
+    /* etiquettes de branches posees sur le rail, empilees si meme tete */
+    var tagAt = {};
+    (m.branches || []).slice().sort(function (a, b2) {
+      return (a.name === m.current ? 1 : 0) - (b2.name === m.current ? 1 : 0);
+    }).forEach(function (b) {
+      if (!b.head || rowOf[b.head] === undefined) { return; }
+      var rail = railOf[b.head];
+      var y = rowOf[b.head] * ROWH + ROWH / 2 - 19;
+      while (tagAt[rail + ':' + y]) { y += 17; }
+      tagAt[rail + ':' + y] = 1;
+      var x = xOf(rail) + R + 5;
+      var on = b.name === m.current;
+      var bg = document.createElementNS(NS, 'rect');
+      bg.setAttribute('x', x);
+      bg.setAttribute('y', y);
+      bg.setAttribute('rx', 7);
+      bg.setAttribute('ry', 7);
+      bg.setAttribute('height', 14);
+      bg.setAttribute('width', Math.max(24, String(b.name || '').length * 7 + 10));
+      bg.setAttribute('class', 'ed-g-tagbg' + (on ? ' ed-on' : ''));
+      svg.appendChild(bg);
+      var tx = document.createElementNS(NS, 'text');
+      tx.setAttribute('x', x + 5);
+      tx.setAttribute('y', y + 10.5);
+      tx.setAttribute('class', 'ed-g-tag' + (on ? ' ed-on' : ''));
+      tx.textContent = b.name;
+      svg.appendChild(tx);
+    });
+    var wrap = document.createElement('div');
+    wrap.className = 'ed-hist-graph';
+    wrap.appendChild(svg);
+    /* rangees d'information alignees sur les noeuds, a droite du graphe */
+    all.forEach(function (c, i) {
       var row = document.createElement('div');
       row.className = 'ed-hist-row';
+      row.style.paddingLeft = (graphW + 12) + 'px';
       var meta = document.createElement('div');
       meta.className = 'ed-hist-meta';
       var note = document.createElement('div');
@@ -2006,15 +2115,16 @@
       bF.addEventListener('click', function () { forkCommit(c.id); });
       acts.appendChild(bR); acts.appendChild(bF);
       row.appendChild(meta); row.appendChild(acts);
-      vs.appendChild(row);
-      if (i === lg.length - 1 && c.parent) {
-        var tr = document.createElement('div');
-        tr.className = 'ed-hist-trunc';
-        tr.textContent = t('hist-trunc');
-        vs.appendChild(tr);
-      }
+      wrap.appendChild(row);
     });
+    vs.appendChild(wrap);
+    /* la vue suit la tete de la branche affichee */
+    var vb = (m.branches || []).filter(function (b) { return b.name === state.histView; })[0];
+    if (vb && vb.head && rowOf[vb.head] !== undefined) {
+      vs.scrollTop = Math.max(0, rowOf[vb.head] * ROWH - vs.clientHeight / 2 + ROWH / 2);
+    }
   }
+
   /* restaurer une version : le corps redevient celui de la version choisie,
      la branche courante ne change pas (l'enregistrement suivant engage la
      fusion manuelle dans la branche courante) */
