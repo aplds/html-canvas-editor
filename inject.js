@@ -1844,6 +1844,25 @@
     elm.style.display = 'none';
   });
 
+  /* retour à la ligne dans une zone de texte : un simple <br>, conservé à
+     l'export ; execCommand d'abord pour rester dans l'annulation native
+     (Ctrl+Z), repli manuel au cas où la commande manque */
+  function insertLineBreak() {
+    var ok = false;
+    try { ok = document.execCommand('insertHTML', false, '<br>'); }
+    catch (err) { ok = false; }
+    if (ok) { return; }
+    var sel = window.getSelection();
+    if (!sel || !sel.rangeCount) { return; }
+    var r = sel.getRangeAt(0);
+    if (!r.collapsed) { r.deleteContents(); }
+    var br = document.createElement('br');
+    r.insertNode(br);
+    r.setStartAfter(br);
+    r.collapse(true);
+    sel.removeAllRanges();
+    sel.addRange(r);
+  }
   function onKeydown(e) {
     /* Échap ferme d'abord le menu contextuel (tous modes) */
     if (ctxMenu && e.key === 'Escape') {
@@ -1988,7 +2007,10 @@
     if (!zone) { return; }
     if (e.key === 'Enter') {
       e.preventDefault();
-      notify('enter-blocked');
+      if (!e.ctrlKey && !e.metaKey && !e.altKey) {
+        insertLineBreak();
+        notify('input');
+      }
       return;
     }
     /* Ctrl+Z / Ctrl+Y / Ctrl+Maj+Z : annulation et rétablissement natifs,

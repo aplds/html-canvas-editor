@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.32';
+  var VERSION = '1.33';
 
   /* résolu relativement au script (pas à la page) : fiable quel que soit le dossier */
   var INJECT_URL = new URL('inject.js',
@@ -127,7 +127,6 @@
       'inject-missing': 'Impossible de charger le module d\u2019édition.',
       'render-fail': 'Rendu impossible : ',
       'adv-hint': 'Mode avancé : cliquez un élément (Maj+clic pour ajouter, lasso sur le vide pour une sélection multiple), glissez pour déplacer, poignée pour redimensionner, flèches pour ajuster, Suppr pour retirer.',
-      'enter-blocked': 'Retour à la ligne verrouillé — mode texte seul.',
       'reset-done': 'Éditeur réinitialisé.',
       'resume': 'Reprendre',
       'resume-t': 'Brouillon non exporté du ',
@@ -303,7 +302,6 @@
       'inject-missing': 'Cannot load the editing module.',
       'render-fail': 'Cannot render: ',
       'adv-hint': 'Advanced mode: click an element (Shift+click to add, lasso on empty space for multiple selection), drag to move, handle to resize, arrow keys to adjust, Delete to remove.',
-      'enter-blocked': 'Line break locked — text-only mode.',
       'reset-done': 'Editor reset.',
       'resume': 'Resume',
       'resume-t': 'Unexported draft from ',
@@ -2371,7 +2369,6 @@
       else if (m.kind === 'drag-in') { dragShow(); }
       else if (m.kind === 'drag-out') { dragHide(); }
       else if (m.kind === 'file-drop' && m.file) { dragHide(); depositFile(m.file); }
-      else if (m.kind === 'enter-blocked') { toast(t('enter-blocked')); }
       else if (m.kind === 'marked') { updateStatus(); }
       else if (m.kind === 'ctrl-s') { exportHtml(false); }
       else if (m.kind === 'ctrl-p') { exportPdf(); }
