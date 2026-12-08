@@ -121,6 +121,7 @@ function altClick(w, target) {
   assert.equal(zone.querySelectorAll('br').length, 2, 'Ctrl+Entrée silencieux');
   const appSrc = readFileSync('app.js', 'utf8');
   assert.ok(injectSrc.includes('function insertLineBreak'), 'fonction insertLineBreak dans inject.js');
+  assert.ok(injectSrc.includes('function caretAfterBr'), 'curseur recollé après le <br> frais');
   assert.ok(!injectSrc.includes('enter-blocked'), 'plus de blocage Entrée dans inject.js');
   assert.ok(!appSrc.includes('enter-blocked'), 'plus de toast verrouillé dans app.js');
 }

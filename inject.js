@@ -1848,10 +1848,22 @@
      l'export ; execCommand d'abord pour rester dans l'annulation native
      (Ctrl+Z), repli manuel au cas où la commande manque */
   function insertLineBreak() {
+    var sel0 = window.getSelection();
+    var hadBrAfter = false;
+    if (sel0 && sel0.rangeCount) {
+      var r0 = sel0.getRangeAt(0);
+      var n0 = r0.startContainer;
+      var o0 = r0.startOffset;
+      var ap0 = n0.nodeType === 3 ? (o0 === n0.length ? n0.nextSibling : null) : (n0.childNodes[o0] || null);
+      hadBrAfter = !!(ap0 && ap0.nodeType === 1 && ap0.tagName === 'BR');
+    }
     var ok = false;
     try { ok = document.execCommand('insertHTML', false, '<br>'); }
     catch (err) { ok = false; }
-    if (ok) { return; }
+    if (ok) {
+      if (!hadBrAfter) { caretAfterBr(); }
+      return;
+    }
     var sel = window.getSelection();
     if (!sel || !sel.rangeCount) { return; }
     var r = sel.getRangeAt(0);
@@ -1863,7 +1875,22 @@
     sel.removeAllRanges();
     sel.addRange(r);
   }
-  function onKeydown(e) {
+  /* Chromium laisse parfois le curseur AVANT le <br> qu'il vient de poser
+     en fin de bloc : la frappe suivante remonterait sur la ligne précédente ;
+     on recolle le curseur juste après ce <br> fraîchement posé */
+  function caretAfterBr() {
+    var sel = window.getSelection();
+    if (!sel || !sel.rangeCount) { return; }
+    var r = sel.getRangeAt(0);
+    var n = r.startContainer;
+    var o = r.startOffset;
+    var ap = n.nodeType === 3 ? (o === n.length ? n.nextSibling : null) : (n.childNodes[o] || null);
+    if (!ap || ap.nodeType !== 1 || ap.tagName !== 'BR') { return; }
+    r.setStartAfter(ap);
+    r.collapse(true);
+    sel.removeAllRanges();
+    sel.addRange(r);
+  }  function onKeydown(e) {
     /* Échap ferme d'abord le menu contextuel (tous modes) */
     if (ctxMenu && e.key === 'Escape') {
       e.preventDefault();
