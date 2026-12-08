@@ -2143,8 +2143,15 @@
     e.preventDefault();
     var dt = e.clipboardData || window.clipboardData;
     var text = (dt ? dt.getData('text/plain') : '') || '';
-    text = text.replace(/\r?\n+/g, ' ').replace(/\s+/g, ' ').trim();
-    if (text) { document.execCommand('insertText', false, text); }
+    /* les retours a la ligne du presse-papiers sont conserves : chaque
+       ligne est inseree telle quelle, les sauts reprennent la mecanique
+       de la touche Entree (br reel + br fictif) */
+    text = text.replace(/\r\n?/g, '\n').replace(/[ \t]+/g, ' ').replace(/ ?\n ?/g, '\n').replace(/^\n+|\n+$/g, '');
+    if (!text) { return; }
+    text.split('\n').forEach(function (ln, i) {
+      if (i) { insertLineBreak(); }
+      if (ln) { document.execCommand('insertText', false, ln); }
+    });
     notify('input');
   }
 
