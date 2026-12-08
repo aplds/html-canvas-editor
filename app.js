@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.36';
+  var VERSION = '1.37';
 
   /* résolu relativement au script (pas à la page) : fiable quel que soit le dossier */
   var INJECT_URL = new URL('inject.js',
@@ -1298,6 +1298,8 @@
     downloadBlob(CanvasXML.serialize(state.hist),
       sanitizeFileName(state.nom || 'document') + '-v' + CanvasXML.versionOf(state.hist) + '.xml',
       'application/xml;charset=utf-8');
+    if (ld && ld.baseline) { ld.baseline(); } /* l'etat enregistre devient la reference */
+    updateStatus();
     autoSaveClear();             /* le fichier de travail est sorti */
     toast((c ? t('saved-new') : t('saved-same')) + ' v' + CanvasXML.versionOf(state.hist));
   }
