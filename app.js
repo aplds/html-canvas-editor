@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.43';
+  var VERSION = '1.44';
 
   /* résolu relativement au script (pas à la page) : fiable quel que soit le dossier */
   var INJECT_URL = new URL('inject.js',
@@ -1958,6 +1958,7 @@
     el.hist.hidden = true;
     el.cmp.hidden = true;
     el.histCard.classList.remove('ed-comparing');
+    el.hist.classList.remove('ed-full');
     state.cmpMode = false;
     state.cmpA = null;
   }
@@ -2023,7 +2024,41 @@
       railOf[c.id] = rail;
       lastRow[rail] = i;
     });
-    var ROWH = 96, COLW = 72, PADX = 60, R = 17;
+    var wrap = document.createElement('div');
+    wrap.className = 'ed-hist-graph';
+    vs.appendChild(wrap);
+    /* cartes flottantes : construites et mesurees avant le dessin de
+       l'arbre, le pas vertical s'adapte a la hauteur reelle des cartes
+       (aucune carte recente ne recouvre la precedente) */
+    var cards = [];
+    all.forEach(function (c, i) {
+      var card = document.createElement('div');
+      card.className = 'ed-node-card' + (c.id === state.cmpA ? ' ed-picked' : '');
+      var note = document.createElement('div');
+      note.className = 'ed-hist-note';
+      note.textContent = c.note || c.id;
+      var sub = document.createElement('div');
+      sub.className = 'ed-hist-sub';
+      var when = '';
+      try { when = new Date(c.time).toLocaleString(state.lang === 'en' ? 'en-US' : 'fr-FR'); } catch (e) { /* repli */ }
+      sub.textContent = 'v' + CanvasXML.commitNum(c) + ' \u00B7 ' + when + ' \u00B7 ' + c.by;
+      var acts = document.createElement('div');
+      acts.className = 'ed-hist-acts';
+      var bR = document.createElement('button');
+      bR.type = 'button'; bR.className = 'ed-btn'; bR.textContent = t('act-restore');
+      bR.addEventListener('click', function (ev) { ev.stopPropagation(); restoreCommit(c.id, true); });
+      var bF = document.createElement('button');
+      bF.type = 'button'; bF.className = 'ed-btn'; bF.textContent = t('act-fork');
+      bF.addEventListener('click', function (ev) { ev.stopPropagation(); forkCommit(c.id); });
+      acts.appendChild(bR); acts.appendChild(bF);
+      card.appendChild(note); card.appendChild(sub); card.appendChild(acts);
+      card.addEventListener('click', function () { pickCommit(c, card); });
+      wrap.appendChild(card);
+      cards.push(card);
+    });
+    var maxCardH = 0;
+    cards.forEach(function (card) { maxCardH = Math.max(maxCardH, card.offsetHeight); });
+    var ROWH = Math.max(96, maxCardH + 18), COLW = 72, PADX = 60, R = 17;
     var nRails = 0;
     all.forEach(function (c) { nRails = Math.max(nRails, railOf[c.id] + 1); });
     var xOf = function (rail) { return PADX + rail * COLW; };
@@ -2099,40 +2134,14 @@
       tx.textContent = b.name;
       svg.appendChild(tx);
     });
-    var wrap = document.createElement('div');
-    wrap.className = 'ed-hist-graph';
-    wrap.appendChild(svg);
-    /* cartes flottantes accrochees aux noeuds : note, version, date,
-       auteur, boutons Restaurer et Bifurquer */
+    wrap.insertBefore(svg, wrap.firstChild);
+    /* accrochage des cartes mesurees aux noeuds de l'arbre */
     all.forEach(function (c, i) {
-      var card = document.createElement('div');
-      card.className = 'ed-node-card' + (c.id === state.cmpA ? ' ed-picked' : '');
-      card.style.left = (xOf(railOf[c.id]) + R + 16) + 'px';
-      card.style.top = yOf(i) + 'px';
-      var note = document.createElement('div');
-      note.className = 'ed-hist-note';
-      note.textContent = c.note || c.id;
-      var sub = document.createElement('div');
-      sub.className = 'ed-hist-sub';
-      var when = '';
-      try { when = new Date(c.time).toLocaleString(state.lang === 'en' ? 'en-US' : 'fr-FR'); } catch (e) { /* repli */ }
-      sub.textContent = 'v' + CanvasXML.commitNum(c) + ' \u00B7 ' + when + ' \u00B7 ' + c.by;
-      var acts = document.createElement('div');
-      acts.className = 'ed-hist-acts';
-      var bR = document.createElement('button');
-      bR.type = 'button'; bR.className = 'ed-btn'; bR.textContent = t('act-restore');
-      bR.addEventListener('click', function (ev) { ev.stopPropagation(); restoreCommit(c.id, true); });
-      var bF = document.createElement('button');
-      bF.type = 'button'; bF.className = 'ed-btn'; bF.textContent = t('act-fork');
-      bF.addEventListener('click', function (ev) { ev.stopPropagation(); forkCommit(c.id); });
-      acts.appendChild(bR); acts.appendChild(bF);
-      card.appendChild(note); card.appendChild(sub); card.appendChild(acts);
-      card.addEventListener('click', function () { pickCommit(c, card); });
-      wrap.appendChild(card);
+      cards[i].style.left = (xOf(railOf[c.id]) + R + 16) + 'px';
+      cards[i].style.top = yOf(i) + 'px';
     });
     wrap.style.width = (graphW + 330) + 'px';
     wrap.style.height = totalH + 'px';
-    vs.appendChild(wrap);
     /* la vue suit la tete de la branche affichee */
     var vb = (m.branches || []).filter(function (b) { return b.name === state.histView; })[0];
     if (vb && vb.head && rowOf[vb.head] !== undefined) {
@@ -2180,11 +2189,13 @@
     renderWordDiff(el.cmpDiff, extractWords(ca.body), extractWords(cb.body));
     el.cmp.hidden = false;
     el.histCard.classList.add('ed-comparing');
+    el.hist.classList.add('ed-full');
   }
 
   function exitCompare() {
     el.cmp.hidden = true;
     el.histCard.classList.remove('ed-comparing');
+    el.hist.classList.remove('ed-full');
     state.cmpMode = false;
     state.cmpA = null;
     renderHist();
