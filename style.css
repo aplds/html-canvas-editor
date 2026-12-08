@@ -393,7 +393,7 @@ body.ed-dark #ed-empty code { background: var(--hover); }
 .ed-hist-svg .ed-g-tag { fill: var(--ink); font-size: 12px; font-family: inherit; }
 .ed-hist-svg .ed-g-tag.ed-on { fill: var(--accent); }
 /* vue comparaison : rendus cote a cote + diff surligne */
-#ed-hist-card.ed-comparing { width: 100%; max-height: 100%; }
+#ed-hist-card.ed-comparing { width: 100%; height: 100%; max-height: 100%; }
 #ed-hist.ed-full { padding: 8px; }
 #ed-hist-card.ed-comparing > #ed-hist-branches,
 #ed-hist-card.ed-comparing > #ed-hist-versions { display: none; }
