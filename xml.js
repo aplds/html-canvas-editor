@@ -35,6 +35,240 @@ var CanvasXML = (function () {
     return '<![CDATA[' + String(v == null ? '' : v).split(']]>').join(']]]]><![CDATA[>') + ']]>';
   }
 
+  /* ---------- delta binaire (historique compact) ----------
+     A partir de cette version, un commit enregistre apres le premier est
+     stocke comme un delta contre son parent : attribut base="cN" (corps de
+     reference) et CDATA = flux binaire encode en base64. Un commit sans
+     attribut base garde son corps complet en clair : racine de
+     l'historique, ou ancien format encore accepte a la lecture.
+     Flux : suite d'operations ; 0x01 copy n (n code units pris dans la
+     source), 0x02 del n (n code units sautes), 0x03 ins (varint longueur
+     en octets puis texte UTF-8) ; la source restante est copiee a la fin. */
+
+  var B64A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+  function b64e(bs) {
+    var out = [], n = bs.length, i = 0;
+    while (i + 2 < n) {
+      var v = (bs.charCodeAt(i) << 16) | (bs.charCodeAt(i + 1) << 8) | bs.charCodeAt(i + 2);
+      out.push(B64A.charAt(v >> 18), B64A.charAt((v >> 12) & 63), B64A.charAt((v >> 6) & 63), B64A.charAt(v & 63));
+      i += 3;
+    }
+    var r = n - i;
+    if (r === 1) {
+      var w = bs.charCodeAt(i) << 16;
+      out.push(B64A.charAt(w >> 18), B64A.charAt((w >> 12) & 63), '==');
+    } else if (r === 2) {
+      var x = (bs.charCodeAt(i) << 16) | (bs.charCodeAt(i + 1) << 8);
+      out.push(B64A.charAt(x >> 18), B64A.charAt((x >> 12) & 63), B64A.charAt((x >> 6) & 63), '=');
+    }
+    return out.join('');
+  }
+  function b64d(s) {
+    s = String(s || '').replace(/[^A-Za-z0-9+\/]/g, '');
+    var out = [], acc = 0, bits = 0;
+    for (var i = 0; i < s.length; i++) {
+      var v = B64A.indexOf(s.charAt(i));
+      if (v < 0) { break; }
+      acc = (acc << 6) | v; bits += 6;
+      if (bits >= 8) { bits -= 8; out.push(String.fromCharCode((acc >> bits) & 255)); }
+    }
+    return out.join('');
+  }
+  function u8e(s) { return unescape(encodeURIComponent(String(s == null ? '' : s))); }
+  function u8d(bs) { return decodeURIComponent(escape(bs)); }
+
+  function pushVar(out, n) {
+    n = n >>> 0;
+    do {
+      var b = n & 127;
+      n = Math.floor(n / 128);
+      out.push(String.fromCharCode(n ? b + 128 : b));
+    } while (n);
+  }
+
+  /* encode une liste d'operations en flux binaire base64 */
+  function encodeDelta(ops) {
+    var out = [];
+    (ops || []).forEach(function (o) {
+      if (o.k === 'ins') {
+        var u = u8e(o.t);
+        out.push('\u0003');
+        pushVar(out, u.length);
+        out.push(u);
+      } else {
+        out.push(o.k === 'del' ? '\u0002' : '\u0001');
+        pushVar(out, o.n >>> 0);
+      }
+    });
+    return b64e(out.join(''));
+  }
+  /* decode le flux ; null si invalide ou tronque */
+  function decodeDelta(s) {
+    var bs = b64d(s), ops = [], p = 0;
+    function vi() {
+      var n = 0, sh = 0;
+      while (p < bs.length) {
+        var b = bs.charCodeAt(p); p++;
+        n += (b & 127) * Math.pow(2, sh);
+        if (!(b & 128)) { return n; }
+        sh += 7;
+        if (sh > 35) { return -1; }
+      }
+      return -1;
+    }
+    while (p < bs.length) {
+      var op = bs.charCodeAt(p); p++;
+      if (op === 1 || op === 2) {
+        var n = vi();
+        if (n < 0 || n > 1073741824) { return null; }
+        ops.push({ k: op === 1 ? 'copy' : 'del', n: n });
+      } else if (op === 3) {
+        var ln = vi();
+        if (ln < 0 || p + ln > bs.length) { return null; }
+        try { ops.push({ k: 'ins', t: u8d(bs.slice(p, p + ln)) }); }
+        catch (e) { return null; }
+        p += ln;
+      } else { return null; }
+    }
+    return ops;
+  }
+  /* applique les operations a la source ; null si incoherence */
+  function applyDelta(src, ops) {
+    src = String(src == null ? '' : src);
+    var out = [], i = 0;
+    for (var k = 0; k < (ops || []).length; k++) {
+      var o = ops[k];
+      if (o.k === 'copy') {
+        if (i + o.n > src.length) { return null; }
+        out.push(src.slice(i, i + o.n)); i += o.n;
+      } else if (o.k === 'del') {
+        if (i + o.n > src.length) { return null; }
+        i += o.n;
+      } else if (o.k === 'ins') { out.push(String(o.t)); }
+    }
+    out.push(src.slice(i));
+    return out.join('');
+  }
+
+  /* diff borne (Myers) sur des sequences de tokens ; renvoie les pas
+     ('c' copie, 'd' suppression, 'i' insertion) ou null si les sequences
+     sont trop dissemblables (garde-fou : l'appelant retombe sur le
+     corps complet) */
+  function myers(a, b, maxD) {
+    var n = a.length, m = b.length, d, k, x, y;
+    if (n + m === 0) { return []; }
+    if (Math.abs(n - m) > maxD) { return null; }
+    var off = maxD + 1, size = 2 * maxD + 3;
+    var V = [], trace = [], found = -1;
+    for (k = 0; k < size; k++) { V[k] = 0; }
+    for (d = 0; d <= maxD && found < 0; d++) {
+      trace.push(V.slice());
+      for (k = -d; k <= d; k += 2) {
+        if (k === -d || (k !== d && V[off + k - 1] < V[off + k + 1])) { x = V[off + k + 1]; }
+        else { x = V[off + k - 1] + 1; }
+        y = x - k;
+        while (x < n && y < m && a[x] === b[y]) { x++; y++; }
+        V[off + k] = x;
+        if (x >= n && y >= m) { found = d; break; }
+      }
+    }
+    if (found < 0) { return null; }
+    var steps = [], px = n, py = m;
+    for (d = found; d > 0; d--) {
+      var Vd = trace[d], kk = px - py;
+      var down = (kk === -d) || (kk !== d && Vd[off + kk - 1] < Vd[off + kk + 1]);
+      var pk = down ? kk + 1 : kk - 1;
+      var nx = Vd[off + pk], ny = nx - pk;
+      var ax = down ? nx : nx + 1, ay = down ? ny + 1 : ny;
+      while (px > ax && py > ay) { steps.push('c'); px--; py--; }
+      if (down) { steps.push('i'); py--; } else { steps.push('d'); px--; }
+    }
+    while (px > 0 && py > 0) { steps.push('c'); px--; py--; }
+    if (px !== 0 || py !== 0) { return null; }
+    steps.reverse();
+    return steps;
+  }
+  /* regroupe les pas en runs : copies continues, suppressions, insertions,
+     remplacements (del + ins adjacents) */
+  function runsOf(steps) {
+    var runs = [];
+    (steps || []).forEach(function (st) {
+      var L = runs[runs.length - 1];
+      if (st === 'c') {
+        if (L && L.k === 'c') { L.n++; } else { runs.push({ k: 'c', n: 1 }); }
+      } else if (st === 'd') {
+        if (L && L.k === 'x') { L.da++; }
+        else if (L && L.k === 'd') { L.n++; }
+        else { runs.push({ k: 'd', n: 1 }); }
+      } else {
+        if (L && L.k === 'x') { L.ib++; }
+        else if (L && L.k === 'i') { L.n++; }
+        else if (L && L.k === 'd') { L.k = 'x'; L.da = L.n; L.ib = 1; delete L.n; }
+        else { runs.push({ k: 'i', n: 1 }); }
+      }
+    });
+    return runs;
+  }
+  /* sous-diff par caracteres d'un remplacement (plages courtes) */
+  function charDiffOps(ops, sa, sb) {
+    var st = myers(sa.split(''), sb.split(''), 64);
+    if (!st) { return false; }
+    var rs = runsOf(st), jc = 0;
+    for (var i = 0; i < rs.length; i++) {
+      var r = rs[i];
+      if (r.k === 'c') { ops.push({ k: 'copy', n: r.n }); jc += r.n; }
+      else if (r.k === 'd') { ops.push({ k: 'del', n: r.n }); }
+      else if (r.k === 'i') { ops.push({ k: 'ins', t: sb.slice(jc, jc + r.n) }); jc += r.n; }
+      else { ops.push({ k: 'del', n: r.da }); ops.push({ k: 'ins', t: sb.slice(jc, jc + r.ib) }); jc += r.ib; }
+    }
+    return true;
+  }
+  /* diff texte -> operations delta (ou null : trop dissemblable).
+     Diff par lignes, sous-diff par caracteres sur les remplacements. */
+  function diffTexts(a, b) {
+    a = String(a == null ? '' : a);
+    b = String(b == null ? '' : b);
+    if (a === b) { return [{ k: 'copy', n: a.length }]; }
+    var A = a.split('\n'), B = b.split('\n');
+    var steps = myers(A, B, 256);
+    if (!steps) { return null; }
+    var runs = runsOf(steps);
+    var offs = [], p = 0, i;
+    for (i = 0; i < A.length; i++) { offs[i] = p; p += A[i].length + 1; }
+    var ops = [], sp = 0, ia = 0, ib = 0;
+    var endA = function (cnt) {
+      return (ia + cnt < A.length) ? offs[ia + cnt] : a.length;
+    };
+    for (i = 0; i < runs.length; i++) {
+      var r = runs[i];
+      if (r.k === 'c') {
+        var e = endA(r.n);
+        ops.push({ k: 'copy', n: e - sp });
+        sp = e; ia += r.n; ib += r.n;
+      } else if (r.k === 'd') {
+        var ed = endA(r.n);
+        ops.push({ k: 'del', n: ed - sp });
+        sp = ed; ia += r.n;
+      } else if (r.k === 'i') {
+        ops.push({ k: 'ins', t: B.slice(ib, ib + r.n).join('\n') });
+        ib += r.n;
+      } else {
+        var ex = endA(r.da);
+        var dl = ex - sp;
+        var sa = a.slice(sp, ex);
+        /* le separateur de fin est dans la plage supprimee : le
+           restituer dans le texte insere quand la source continue */
+        var sb = B.slice(ib, ib + r.ib).join('\n') + (ex < a.length ? '\n' : '');
+        if (sa.length + sb.length <= 8192 && sa.length + sb.length > 0 && !charDiffOps(ops, sa, sb)) {
+          ops.push({ k: 'del', n: dl });
+          ops.push({ k: 'ins', t: sb });
+        }
+        sp = ex; ia += r.da; ib += r.ib;
+      }
+    }
+    return ops;
+  }
+
   /* ---------- détection ---------- */
 
   function looksLikeCanvasXml(s) {
@@ -116,15 +350,27 @@ var CanvasXML = (function () {
     });
     if (!model.branches.length) { model.branches.push({ name: 'main', head: '' }); }
 
+    var corpus = {};
     childrenBy(histEl, 'commit').forEach(function (c) {
+      var id = c.getAttribute('id') || '';
+      var base = c.getAttribute('base') || '';
+      var corps = '';
+      if (base) {
+        var ops = decodeDelta(txt(c));
+        var src = corpus[base];
+        if (ops && typeof src === 'string') { corps = applyDelta(src, ops) || ''; }
+      } else {
+        corps = txt(c);
+      }
+      corpus[id] = corps;
       model.commits.push({
-        id: c.getAttribute('id') || '',
+        id: id,
         v: parseInt(c.getAttribute('v'), 10) || 0,
         parent: c.getAttribute('parent') || '',
         time: c.getAttribute('time') || '',
         by: c.getAttribute('by') || 'user',
         note: c.getAttribute('note') || '',
-        body: txt(c)
+        body: corps
       });
     });
 
@@ -199,10 +445,26 @@ var CanvasXML = (function () {
     (m.branches || []).forEach(function (b) {
       L.push('    <branch name="' + escAttr(b.name) + '" head="' + escAttr(b.head || '') + '"/>');
     });
-    (m.commits || []).forEach(function (c) {
-      L.push('    <commit id="' + escAttr(c.id) + '" v="' + escAttr(commitNum(c)) + '" parent="' + escAttr(c.parent || '') +
-        '" time="' + escAttr(c.time || '') + '" by="' + escAttr(c.by || 'user') +
-        '" note="' + escAttr(c.note || '') + '">' + cdata(c.body) + '</commit>');
+    (m.commits || []).forEach(function (c, ci) {
+      var base = '', payload = c.body;
+      var pi = -1, k;
+      if (c.parent) {
+        for (k = 0; k < ci; k++) { if (m.commits[k].id === c.parent) { pi = k; break; } }
+      }
+      if (pi >= 0 && typeof m.commits[pi].body === 'string' && typeof c.body === 'string') {
+        var dlt = diffTexts(m.commits[pi].body, c.body);
+        if (dlt) {
+          var enc = encodeDelta(dlt);
+          if (enc.length * 20 < c.body.length * 11) {
+            base = m.commits[pi].id;
+            payload = enc;
+          }
+        }
+      }
+      L.push('    <commit id="' + escAttr(c.id) + '" v="' + escAttr(commitNum(c)) + '" parent="' + escAttr(c.parent || '') + '"' +
+        (base ? ' base="' + escAttr(base) + '"' : '') +
+        ' time="' + escAttr(c.time || '') + '" by="' + escAttr(c.by || 'user') +
+        '" note="' + escAttr(c.note || '') + '">' + cdata(payload) + '</commit>');
     });
     L.push('  </history>');
     if (m.comments && m.comments.length) {
@@ -370,6 +632,8 @@ var CanvasXML = (function () {
     commit: commit,
     commitNum: commitNum,
     versionOf: versionOf,
+    diff: diffTexts,
+    applyDelta: applyDelta,
     addBranch: addBranch,
     prune: prune
   };

@@ -196,12 +196,76 @@ function charge() {
 
 /* 9. le numéro de version figure dans les noms de fichiers et l interface */
 {
-  assert.ok(appSrc.includes("var VERSION = '1.37';"), 'version 1.37 dans app.js');
+  assert.ok(appSrc.includes("var VERSION = '1.38';"), 'version 1.38 dans app.js');
   assert.ok(appSrc.includes("-v' + CanvasXML.versionOf(state.hist)"), 'suffixe -vN dans les noms de fichiers');
   assert.ok(appSrc.includes('CanvasXML.commitNum(c)'), 'numéro affiché dans l historique');
   assert.ok(injectSrc.includes('function baseline()'), 'api baseline de l iframe');
   assert.ok(appSrc.includes('ld.baseline()'), 'etat modifie reinitialise au save');
-  assert.equal(idxSrc.split('?v=1.37').length - 1, 3, 'cache-busting 1.37 partout');
+  assert.equal(idxSrc.split('?v=1.38').length - 1, 3, 'cache-busting 1.38 partout');
 }
 
-console.log('OK — 9 groupes de tests du format XML passés.');
+/* 10. delta binaire : primitives diff/apply */
+{
+  const w = charge();
+  const X = w.CanvasXML;
+  const doc = '<!DOCTYPE html>\n<html>\n<body>\n<p>Bonjour tout le monde</p>\n</body>\n</html>\n';
+  const doc2 = doc.replace('Bonjour', 'Bonsoir');
+  const ops = X.diff(doc, doc2);
+  assert.ok(Array.isArray(ops), 'diff calcule');
+  assert.equal(X.applyDelta(doc, ops), doc2, 'applyDelta reconstruit exactement');
+  assert.equal(X.applyDelta(doc, X.diff(doc, doc)), doc, 'textes identiques : copie integrale');
+  assert.equal(X.applyDelta('abc', X.diff('abc', 'xyz')), 'xyz', 'remplacement total');
+  assert.equal(X.applyDelta('abcdefghijkl', X.diff('abcdefghijkl', 'aXYZbcdefghijkl')), 'aXYZbcdefghijkl', 'insertion au milieu');
+  const gros = Array.from({ length: 400 }, (_, i) => '<p>ligne ' + i + ' du document de test</p>').join('\n');
+  const gros2 = gros.replace('ligne 200', 'LIGNE 200 modifiee');
+  assert.equal(X.applyDelta(gros, X.diff(gros, gros2)), gros2, 'grand document reconstruit');
+  assert.equal(X.applyDelta(gros2, X.diff(gros2, gros)), gros, 'diff inversé (retour arriere)');
+}
+
+/* 11. historique compact : commits en delta, taille maitrisee, round-trip */
+{
+  const w = charge();
+  const X = w.CanvasXML;
+  const m = X.makeModel('gros', '<!DOCTYPE html>\n<html>\n' +
+    Array.from({ length: 500 }, (_, i) => '<p>ligne ' + i + ' du document de test</p>').join('\n') + '\n</html>');
+  const base = m.body;
+  for (let i = 1; i <= 8; i++) {
+    X.commit(m, m.body.replace('ligne ' + (i * 7) + ' ', 'ligne ' + (i * 7) + ' v' + i + ' '), 'note ' + i, 'user');
+  }
+  const xml = X.serialize(m);
+  assert.ok(xml.indexOf('base="c') >= 0, 'commits enfants encodes en delta');
+  assert.ok((xml.split('<!DOCTYPE html>').length - 1) <= 2, 'un seul corps complet (racine) plus le body');
+  assert.ok(xml.length < base.length * 2.6, 'taille maitrisee : ' + xml.length + ' pour un corps de ' + base.length);
+  const m2 = X.parse(xml, w);
+  assert.equal(m2.commits.length, m.commits.length, 'round-trip : commits conserves');
+  m.commits.forEach((c, i) => {
+    assert.equal(m2.commits[i].body, c.body, 'corps du commit ' + c.id + ' reconstruit a l identique');
+  });
+  assert.equal(m2.body, m.body, 'round-trip : body');
+  assert.equal(X.versionOf(m2), X.versionOf(m), 'round-trip : version');
+}
+
+/* 12. compatibilite : anciens fichiers inline acceptes, cas limites */
+{
+  const w = charge();
+  const X = w.CanvasXML;
+  const old = '<?xml version="1.0" encoding="UTF-8"?>\n<document version="1" tool="canvas-editor">\n<meta><name>ancien</name></meta>\n<history current="main">\n<branch name="main" head="c2"/>\n<commit id="c1" v="1" parent="" time="t1" by="user" note="un"><![CDATA[<html><body>un</body></html>]]></commit>\n<commit id="c2" v="2" parent="c1" time="t2" by="user" note="deux"><![CDATA[<html><body>un deux</body></html>]]></commit>\n</history>\n<body><![CDATA[<html><body>un deux</body></html>]]></body>\n</document>';
+  const m = X.parse(old, w);
+  assert.equal(m.commits.length, 2, 'ancien format (corps inline) lu tel quel');
+  assert.equal(m.commits[1].body, '<html><body>un deux</body></html>', 'corps inline repris');
+  const xml = X.serialize(m);
+  assert.ok(xml.indexOf('base="c1"') >= 0, 'reserialisation : le commit enfant passe en delta');
+  const m2 = X.parse(xml, w);
+  assert.equal(m2.commits[1].body, m.commits[1].body, 'round-trip du delta');
+  const mm = X.makeModel('tout', 'aaaa');
+  X.commit(mm, 'aaaa', 'r', 'user');
+  X.commit(mm, 'zzzzzzzzzzzz', 'r', 'user');
+  const x2 = X.serialize(mm);
+  assert.ok(x2.indexOf('base="') < 0, 'delta trop bavard : corps complet retenu');
+  const broken = '<?xml version="1.0" encoding="UTF-8"?>\n<document version="1" tool="canvas-editor">\n<meta><name>bx</name></meta>\n<history current="main">\n<branch name="main" head="c2"/>\n<commit id="c1" v="1" parent="" note="un"><![CDATA[<html><body>un</body></html>]]></commit>\n<commit id="c2" v="2" parent="c1" base="c9" note="deux"><![CDATA[AAAA]]></commit>\n</history>\n<body><![CDATA[<html><body>un deux</body></html>]]></body>\n</document>';
+  const mb = X.parse(broken, w);
+  assert.equal(mb.body, '<html><body>un deux</body></html>', 'delta orphelin : le body reste intact');
+  assert.equal(mb.commits[1].body, '', 'delta orphelin : commit vide, pas de crash');
+}
+
+console.log('OK — 12 groupes de tests du format XML passés.');

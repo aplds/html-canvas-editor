@@ -81,11 +81,20 @@ Versions (« commit ») :
 - time : ISO 8601 ;
 - by : auteur — « user » ou « agent:nom » (recommandé pour un agent) ;
 - note : étiquette libre affichée dans l'Historique ;
-- le corps : snapshot complet du document HTML, en section CDATA.
+- le corps : snapshot du document HTML. Une racine (attribut parent vide)
+  l'embarque en clair, en section CDATA ; tout autre commit le stocke en
+  delta compressé contre son parent : attribut base (id du commit de
+  référence) et CDATA = flux binaire encodé en base64 (opérations
+  copy/del/ins sur le corps de référence, le reste de la source étant copié
+  à la fin des opérations). L'outil accepte aussi un corps complet en
+  clair pour n'importe quel commit (ancien format), et retombe sur le
+  corps complet si le delta serait trop bavard.
 
 Un commit crée une version si et seulement si le corps diffère de la
 tête de la branche courante ; l'outil ignore les « enregistrements »
-sans changement.
+sans changement. Le stockage en delta garde le fichier compact : un
+document de 300 Ko avec ses 30 versions pèse environ deux fois son
+corps, au lieu de trente et une fois.
 
 ### Plafond d'élagage
 
