@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.45';
+  var VERSION = '1.46';
 
   /* résolu relativement au script (pas à la page) : fiable quel que soit le dossier */
   var INJECT_URL = new URL('inject.js',
@@ -1964,31 +1964,6 @@
   }
   function renderHist() {
     var m = state.hist;
-    var bc = el.histBranches;
-    bc.textContent = '';
-    m.branches.forEach(function (b) {
-      var chip = document.createElement('button');
-      chip.type = 'button';
-      chip.className = 'ed-hist-chip' + (b.name === state.histView ? ' ed-on' : '');
-      chip.textContent = b.name;
-      chip.addEventListener('click', function () { state.histView = b.name; renderHist(); });
-      bc.appendChild(chip);
-    });
-    var plus = document.createElement('button');
-    plus.type = 'button';
-    plus.className = 'ed-hist-chip';
-    plus.textContent = '+ ' + t('hist-branch');
-    plus.title = t('act-fork');
-    plus.addEventListener('click', function () { forkCommit(null); });
-    bc.appendChild(plus);
-    if (state.histView !== m.current) {
-      var sw = document.createElement('button');
-      sw.type = 'button';
-      sw.className = 'ed-btn';
-      sw.textContent = t('act-switch') + ' \u00AB ' + state.histView + ' \u00BB';
-      sw.addEventListener('click', function () { switchBranch(state.histView, true); });
-      bc.appendChild(sw);
-    }
     var vs = el.histVersions;
     vs.textContent = '';
     vs.classList.toggle('ed-picking', !!state.cmpMode);
@@ -2008,30 +1983,13 @@
       tr0.textContent = t('hist-trunc');
       vs.appendChild(tr0);
     }
-    /* arbre : un rail (colonne) par lignee, le premier enfant prolonge le
-       rail du parent, les fourches ouvrent un rail libre */
-    var rowOf = {}, railOf = {}, prolonge = {}, lastRow = {};
-    all.forEach(function (c, i) { rowOf[c.id] = i; });
-    all.forEach(function (c, i) {
-      var rail;
-      if (c.parent && railOf[c.parent] !== undefined && prolonge[c.parent] !== true) {
-        rail = railOf[c.parent];
-        prolonge[c.parent] = true;
-      } else {
-        rail = 0;
-        while (lastRow[rail] !== undefined && lastRow[rail] >= i - 1) { rail++; }
-      }
-      railOf[c.id] = rail;
-      lastRow[rail] = i;
-    });
     var wrap = document.createElement('div');
     wrap.className = 'ed-hist-graph';
     vs.appendChild(wrap);
-    /* cartes flottantes : construites et mesurees avant le dessin de
-       l'arbre, le pas vertical s'adapte a la hauteur reelle des cartes
-       (aucune carte recente ne recouvre la precedente) */
-    var cards = [];
-    all.forEach(function (c, i) {
+    /* cartes flottantes : construites et mesurees avant le dessin,
+       le pas vertical s'adapte a la hauteur reelle des cartes */
+    var cards = {};
+    all.forEach(function (c) {
       var card = document.createElement('div');
       card.className = 'ed-node-card' + (c.id === state.cmpA ? ' ed-picked' : '');
       var note = document.createElement('div');
@@ -2054,99 +2012,147 @@
       card.appendChild(note); card.appendChild(sub); card.appendChild(acts);
       card.addEventListener('click', function () { pickCommit(c, card); });
       wrap.appendChild(card);
-      cards.push(card);
+      cards[c.id] = card;
     });
     var maxCardH = 0;
-    cards.forEach(function (card) { maxCardH = Math.max(maxCardH, card.offsetHeight); });
-    var ROWH = Math.max(96, maxCardH + 18), COLW = 72, PADX = 60, R = 17;
-    var nRails = 0;
-    all.forEach(function (c) { nRails = Math.max(nRails, railOf[c.id] + 1); });
-    var xOf = function (rail) { return PADX + rail * COLW; };
-    var yOf = function (row) { return row * ROWH + ROWH / 2 + 16; };
+    all.forEach(function (c) { maxCardH = Math.max(maxCardH, cards[c.id].offsetHeight); });
+    var ROWH = Math.max(96, maxCardH + 18), TRUNKW = 370, PADX = 60, R = 17, TOPPAD = 46;
+    /* troncs : une colonne par branche ; chaque branche possede les commits
+       de sa tete jusqu'au premier commit deja pris par un tronc precedent
+       (le point de fourche) ; une branche sans commit propre reste un
+       tronc vide, accroche au tronc d'origine par une fleche */
+    var byId = {};
+    all.forEach(function (c) { byId[c.id] = c; });
+    var owner = {};
+    var trunks = [];
+    (m.branches || []).forEach(function (b) {
+      var chain = [];
+      var cur = b.head;
+      while (cur && byId[cur] && !owner[cur]) {
+        chain.push(byId[cur]);
+        cur = byId[cur].parent;
+      }
+      chain.reverse();
+      var fk = chain.length ? chain[0].parent : (b.head && byId[b.head] ? b.head : null);
+      var known = !!(fk && owner[fk]);
+      var fr = known ? owner[fk].row : 0;
+      var tk = { name: b.name, cur: b.name === m.current, items: chain, forkFrom: known ? fk : null, row0: fr };
+      chain.forEach(function (c, j) { owner[c.id] = { trunk: trunks.length, row: fr + j }; });
+      trunks.push(tk);
+    });
+    if (!trunks.length) {
+      trunks.push({ name: m.current, cur: true, items: all, forkFrom: null, row0: 0 });
+      all.forEach(function (c, j) { owner[c.id] = { trunk: 0, row: j }; });
+    }
     var curHead = '';
     (m.branches || []).forEach(function (b) { if (b.name === m.current && b.head) { curHead = b.head; } });
-    var mw = 0;
-    (m.branches || []).forEach(function (b) {
-      if (b.head && rowOf[b.head] !== undefined) { mw = Math.max(mw, String(b.name || '').length); }
+    var maxRow = 0;
+    trunks.forEach(function (tk) {
+      maxRow = Math.max(maxRow, tk.row0 + Math.max(0, tk.items.length - 1));
     });
-    var graphW = PADX + (nRails - 1) * COLW + R + 2;
-    if (mw) { graphW += 6 + 16 + mw * 8.4; }
-    var totalH = all.length * ROWH + 32;
+    var xOf = function (k) { return PADX + k * TRUNKW; };
+    var yOf = function (row) { return row * ROWH + ROWH / 2 + TOPPAD; };
+    var graphW = PADX + trunks.length * TRUNKW + 320;
+    var totalH = (maxRow + 1) * ROWH + TOPPAD + 28;
     var NS = 'http://www.w3.org/2000/svg';
     var svg = document.createElementNS(NS, 'svg');
     svg.setAttribute('class', 'ed-hist-svg');
     svg.setAttribute('width', graphW);
     svg.setAttribute('height', totalH);
     svg.setAttribute('aria-hidden', 'true');
-    all.forEach(function (c, i) {
-      if (!c.parent || rowOf[c.parent] === undefined) { return; }
-      var xP = xOf(railOf[c.parent]), yP = yOf(rowOf[c.parent]);
-      var xE = xOf(railOf[c.id]), yE = yOf(i);
-      var my = (yP + yE) / 2;
-      var d = (xP === xE)
-        ? 'M ' + xP + ' ' + yP + ' L ' + xE + ' ' + yE
-        : 'M ' + xP + ' ' + yP + ' C ' + xP + ' ' + my + ', ' + xE + ' ' + my + ', ' + xE + ' ' + yE;
-      var path = document.createElementNS(NS, 'path');
-      path.setAttribute('d', d);
-      path.setAttribute('class', 'ed-g-line');
-      svg.appendChild(path);
+    /* rails verticaux (une timeline par tronc) et fleches de fourche
+       qui sautent par-dessus la carte du commit fourche */
+    trunks.forEach(function (tk, k) {
+      var x = xOf(k);
+      var yTop = yOf(tk.row0) - 22;
+      var yBot = yOf(tk.row0 + Math.max(0, tk.items.length - 1)) + 26;
+      var rail = document.createElementNS(NS, 'path');
+      rail.setAttribute('d', 'M ' + x + ' ' + yTop + ' L ' + x + ' ' + yBot);
+      rail.setAttribute('class', 'ed-g-line');
+      svg.appendChild(rail);
+      var ch = document.createElementNS(NS, 'path');
+      ch.setAttribute('d', 'M ' + (x - 4) + ' ' + (yBot + 5) + ' L ' + x + ' ' + (yBot + 12) + ' L ' + (x + 4) + ' ' + (yBot + 5));
+      ch.setAttribute('class', 'ed-g-line');
+      svg.appendChild(ch);
+      if (tk.forkFrom) {
+        var fo = owner[tk.forkFrom];
+        if (fo) {
+          var xP = xOf(fo.trunk), yP = yOf(fo.row);
+          var yT = yOf(tk.row0);
+          var archH = maxCardH / 2 + 14;
+          var aw = Math.max(30, (x - xP) * 0.3);
+          var fp = document.createElementNS(NS, 'path');
+          fp.setAttribute('d', 'M ' + xP + ' ' + yP + ' C ' + (xP + aw) + ' ' + (yP - archH) + ', ' + (x - aw) + ' ' + (yP - archH) + ', ' + x + ' ' + yT);
+          fp.setAttribute('class', 'ed-g-fork');
+          svg.appendChild(fp);
+          var hd = document.createElementNS(NS, 'path');
+          hd.setAttribute('d', 'M ' + (x + 1) + ' ' + yT + ' L ' + (x - 10) + ' ' + (yT - 4.5) + ' L ' + (x - 10) + ' ' + (yT + 4.5) + ' Z');
+          hd.setAttribute('class', 'ed-g-forkhead');
+          svg.appendChild(hd);
+        }
+      }
     });
-    all.forEach(function (c, i) {
-      var x = xOf(railOf[c.id]), y = yOf(i);
-      var on = c.id === curHead;
-      var circle = document.createElementNS(NS, 'circle');
-      circle.setAttribute('cx', x);
-      circle.setAttribute('cy', y);
-      circle.setAttribute('r', R);
-      circle.setAttribute('class', 'ed-g-node' + (on ? ' ed-on' : ''));
-      svg.appendChild(circle);
-      var num = document.createElementNS(NS, 'text');
-      num.setAttribute('x', x);
-      num.setAttribute('y', y + 5);
-      num.setAttribute('class', 'ed-g-num' + (on ? ' ed-on' : ''));
-      num.textContent = String(CanvasXML.commitNum(c));
-      svg.appendChild(num);
-    });
-    var tagAt = {};
-    (m.branches || []).slice().sort(function (a, b2) {
-      return (a.name === m.current ? 1 : 0) - (b2.name === m.current ? 1 : 0);
-    }).forEach(function (b) {
-      if (!b.head || rowOf[b.head] === undefined) { return; }
-      var rail = railOf[b.head];
-      var y = rowOf[b.head] * ROWH + ROWH / 2 + 16 - 27;
-      while (tagAt[rail + ':' + y]) { y += 21; }
-      tagAt[rail + ':' + y] = 1;
-      var x = xOf(rail) + R + 5;
-      var on = b.name === m.current;
-      var bg = document.createElementNS(NS, 'rect');
-      bg.setAttribute('x', x);
-      bg.setAttribute('y', y);
-      bg.setAttribute('rx', 9);
-      bg.setAttribute('ry', 9);
-      bg.setAttribute('height', 18);
-      bg.setAttribute('width', Math.max(30, String(b.name || '').length * 8.4 + 12));
-      bg.setAttribute('class', 'ed-g-tagbg' + (on ? ' ed-on' : ''));
-      svg.appendChild(bg);
-      var tx = document.createElementNS(NS, 'text');
-      tx.setAttribute('x', x + 6);
-      tx.setAttribute('y', y + 13);
-      tx.setAttribute('class', 'ed-g-tag' + (on ? ' ed-on' : ''));
-      tx.textContent = b.name;
-      svg.appendChild(tx);
+    /* noeuds et numeros : la tete de la branche courante est remplie */
+    trunks.forEach(function (tk, k) {
+      tk.items.forEach(function (c, j) {
+        var row = tk.row0 + j;
+        var x = xOf(k), y = yOf(row);
+        var on = c.id === curHead;
+        var circle = document.createElementNS(NS, 'circle');
+        circle.setAttribute('cx', x);
+        circle.setAttribute('cy', y);
+        circle.setAttribute('r', R);
+        circle.setAttribute('class', 'ed-g-node' + (on ? ' ed-on' : ''));
+        svg.appendChild(circle);
+        var num = document.createElementNS(NS, 'text');
+        num.setAttribute('x', x);
+        num.setAttribute('y', y + 5);
+        num.setAttribute('class', 'ed-g-num' + (on ? ' ed-on' : ''));
+        num.textContent = String(CanvasXML.commitNum(c));
+        svg.appendChild(num);
+      });
     });
     wrap.insertBefore(svg, wrap.firstChild);
-    /* accrochage des cartes mesurees aux noeuds de l'arbre */
-    all.forEach(function (c, i) {
-      cards[i].style.left = (xOf(railOf[c.id]) + R + 16) + 'px';
-      cards[i].style.top = yOf(i) + 'px';
+    /* etiquettes de troncs : un clic bascule la branche courante */
+    trunks.forEach(function (tk, k) {
+      var tag = document.createElement('button');
+      tag.type = 'button';
+      tag.className = 'ed-trunk-tag' + (tk.cur ? ' ed-on' : '');
+      tag.textContent = tk.name;
+      tag.title = tk.cur ? tk.name : t('act-switch') + ' \u00AB ' + tk.name + ' \u00BB';
+      tag.style.left = xOf(k) + 'px';
+      tag.style.top = (yOf(tk.row0) - 52) + 'px';
+      tag.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        if (!tk.cur) { switchBranch(tk.name, true); }
+      });
+      wrap.appendChild(tag);
     });
-    wrap.style.width = (graphW + 330) + 'px';
+    /* un tronc de plus : le bouton d'accroche, a cote des troncs existants,
+       aligne sur la tete de la branche courante */
+    var curTk = trunks.filter(function (tk) { return tk.cur; })[0] || trunks[0];
+    var plus = document.createElement('button');
+    plus.type = 'button';
+    plus.className = 'ed-trunk-plus';
+    plus.textContent = '+';
+    plus.title = t('hist-branch');
+    plus.style.left = (PADX + trunks.length * TRUNKW) + 'px';
+    plus.style.top = yOf(curTk.row0 + Math.max(0, curTk.items.length - 1)) + 'px';
+    plus.addEventListener('click', function (ev) { ev.stopPropagation(); forkCommit(null); });
+    wrap.appendChild(plus);
+    /* accrochage des cartes mesurees aux noeuds de leur tronc */
+    all.forEach(function (c) {
+      var o = owner[c.id];
+      cards[c.id].style.left = (xOf(o.trunk) + R + 16) + 'px';
+      cards[c.id].style.top = yOf(o.row) + 'px';
+    });
+    wrap.style.width = graphW + 'px';
     wrap.style.height = totalH + 'px';
-    /* la vue suit la tete de la branche affichee */
-    var vb = (m.branches || []).filter(function (b) { return b.name === state.histView; })[0];
-    if (vb && vb.head && rowOf[vb.head] !== undefined) {
-      vs.scrollTop = Math.max(0, rowOf[vb.head] * ROWH - vs.clientHeight / 2 + ROWH / 2);
-      vs.scrollLeft = Math.max(0, xOf(railOf[vb.head]) - vs.clientWidth * 0.25);
+    /* la vue suit la tete courante */
+    if (curHead && owner[curHead]) {
+      var o2 = owner[curHead];
+      vs.scrollTop = Math.max(0, o2.row * ROWH - vs.clientHeight / 2 + ROWH / 2);
+      vs.scrollLeft = Math.max(0, xOf(o2.trunk) - 40);
     }
   }
 
@@ -2430,7 +2436,7 @@
     el.resumeWrap = $('ed-resume'); el.btnResume = $('ed-btn-resume');
     el.btnResumeX = $('ed-btn-resume-x');
     el.btnSave = $('ed-btn-save'); el.btnHist = $('ed-btn-hist');
-    el.hist = $('ed-hist'); el.histBranches = $('ed-hist-branches');
+    el.hist = $('ed-hist');
     el.histVersions = $('ed-hist-versions'); el.histCard = $('ed-hist-card');
     el.btnCompare = $('ed-btn-compare'); el.cmp = $('ed-hist-compare');
     el.cmpA = $('ed-cmp-a'); el.cmpB = $('ed-cmp-b');
