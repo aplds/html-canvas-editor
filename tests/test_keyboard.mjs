@@ -96,4 +96,33 @@ function altClick(w, target) {
   assert.equal(LD.advanced.hasSelection(), false, 'désélectionnée par Échap');
 }
 
-console.log('OK — 5 groupes de tests clavier passés.');
+/* 6. Entrée : retour à la ligne dans une zone de texte */
+{
+  const dom = charge(sample), w = dom.window, doc = w.document;
+  const zone = doc.querySelector('.logo');
+  assert.ok(zone, "zone .logo dans l'exemple");
+  let tn = null;
+  const find = (n) => {
+    if (tn) { return; }
+    if (n.nodeType === 3 && n.length > 3) { tn = n; return; }
+    Array.prototype.forEach.call(n.childNodes || [], find);
+  };
+  find(zone);
+  assert.ok(tn, 'texte trouvé dans la zone');
+  const sel = w.getSelection();
+  const r = doc.createRange();
+  r.setStart(tn, 3); r.collapse(true);
+  sel.removeAllRanges(); sel.addRange(r);
+  zone.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+  assert.equal(zone.querySelectorAll('br').length, 1, 'un <br> posé par Entrée');
+  zone.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+  assert.equal(zone.querySelectorAll('br').length, 2, 'Entrée encore : deuxième <br>');
+  zone.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true, cancelable: true }));
+  assert.equal(zone.querySelectorAll('br').length, 2, 'Ctrl+Entrée silencieux');
+  const appSrc = readFileSync('app.js', 'utf8');
+  assert.ok(injectSrc.includes('function insertLineBreak'), 'fonction insertLineBreak dans inject.js');
+  assert.ok(!injectSrc.includes('enter-blocked'), 'plus de blocage Entrée dans inject.js');
+  assert.ok(!appSrc.includes('enter-blocked'), 'plus de toast verrouillé dans app.js');
+}
+
+console.log('OK — 6 groupes de tests clavier passés.');
