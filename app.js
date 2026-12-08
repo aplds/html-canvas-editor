@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.46';
+  var VERSION = '1.47';
 
   /* résolu relativement au script (pas à la page) : fiable quel que soit le dossier */
   var INJECT_URL = new URL('inject.js',
@@ -2077,16 +2077,20 @@
       if (tk.forkFrom) {
         var fo = owner[tk.forkFrom];
         if (fo) {
+          var pt = trunks[fo.trunk];
           var xP = xOf(fo.trunk), yP = yOf(fo.row);
+          /* le trajet descend le rail d'origine, passe sous les cartes
+             (dans la bande libre entre les lignees) et remonte le rail
+             cible jusqu'au premier noeud : rien ne passe derriere une
+             carte, la fleche reste visible de bout en bout */
+          var yFree = yOf(pt.row0 + Math.max(0, pt.items.length - 1)) + 50;
           var yT = yOf(tk.row0);
-          var archH = maxCardH / 2 + 14;
-          var aw = Math.max(30, (x - xP) * 0.3);
           var fp = document.createElementNS(NS, 'path');
-          fp.setAttribute('d', 'M ' + xP + ' ' + yP + ' C ' + (xP + aw) + ' ' + (yP - archH) + ', ' + (x - aw) + ' ' + (yP - archH) + ', ' + x + ' ' + yT);
+          fp.setAttribute('d', 'M ' + xP + ' ' + yP + ' L ' + xP + ' ' + yFree + ' L ' + x + ' ' + yFree + ' L ' + x + ' ' + yT);
           fp.setAttribute('class', 'ed-g-fork');
           svg.appendChild(fp);
           var hd = document.createElementNS(NS, 'path');
-          hd.setAttribute('d', 'M ' + (x + 1) + ' ' + yT + ' L ' + (x - 10) + ' ' + (yT - 4.5) + ' L ' + (x - 10) + ' ' + (yT + 4.5) + ' Z');
+          hd.setAttribute('d', 'M ' + x + ' ' + (yT - 1) + ' L ' + (x - 4.5) + ' ' + (yT + 11) + ' L ' + (x + 4.5) + ' ' + (yT + 11) + ' Z');
           hd.setAttribute('class', 'ed-g-forkhead');
           svg.appendChild(hd);
         }

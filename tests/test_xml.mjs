@@ -196,12 +196,12 @@ function charge() {
 
 /* 9. le numéro de version figure dans les noms de fichiers et l interface */
 {
-  assert.ok(appSrc.includes("var VERSION = '1.46';"), 'version 1.46 dans app.js');
+  assert.ok(appSrc.includes("var VERSION = '1.47';"), 'version 1.47 dans app.js');
   assert.ok(appSrc.includes("-v' + CanvasXML.versionOf(state.hist)"), 'suffixe -vN dans les noms de fichiers');
   assert.ok(appSrc.includes('CanvasXML.commitNum(c)'), 'numéro affiché dans l historique');
   assert.ok(injectSrc.includes('function baseline()'), 'api baseline de l iframe');
   assert.ok(appSrc.includes('ld.baseline()'), 'etat modifie reinitialise au save');
-  assert.equal(idxSrc.split('?v=1.46').length - 1, 3, 'cache-busting 1.46 partout');
+  assert.equal(idxSrc.split('?v=1.47').length - 1, 3, 'cache-busting 1.47 partout');
 }
 
 /* 10. delta binaire : primitives diff/apply */
@@ -277,6 +277,7 @@ function charge() {
   assert.ok(cssSrc.includes('.ed-hist-svg'), 'css du svg rails');
   assert.ok(cssSrc.includes('.ed-g-line'), 'css des liaisons');
   assert.ok(appSrc.includes('owner[c.id] = { trunk: trunks.length'), 'index des troncs rempli');
+  assert.ok(appSrc.includes('yFree'), 'trajet de fourche par la bande libre sous les cartes');
   assert.ok(appSrc.includes('ed-node-card'), 'cartes flottantes du plan');
   assert.ok(appSrc.includes('if (!cap && Math.abs(dx) + Math.abs(dy) > 2) {'), 'capture du pointeur retarde au vrai glissement');
   assert.ok(appSrc.includes('Math.max(96, maxCardH + 18)'), 'pas vertical adaptatif a la hauteur des cartes');
