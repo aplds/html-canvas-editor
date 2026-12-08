@@ -1848,49 +1848,109 @@
      l'export ; execCommand d'abord pour rester dans l'annulation native
      (Ctrl+Z), repli manuel au cas où la commande manque */
   function insertLineBreak() {
-    var sel0 = window.getSelection();
-    var hadBrAfter = false;
-    if (sel0 && sel0.rangeCount) {
-      var r0 = sel0.getRangeAt(0);
-      var n0 = r0.startContainer;
-      var o0 = r0.startOffset;
-      var ap0 = n0.nodeType === 3 ? (o0 === n0.length ? n0.nextSibling : null) : (n0.childNodes[o0] || null);
-      hadBrAfter = !!(ap0 && ap0.nodeType === 1 && ap0.tagName === 'BR');
-    }
+    var sel = window.getSelection();
+    if (!sel || !sel.rangeCount) { return; }
+    var next0 = nodeAfterCaret(sel);
+    var br = null;
     var ok = false;
     try { ok = document.execCommand('insertHTML', false, '<br>'); }
     catch (err) { ok = false; }
     if (ok) {
-      if (!hadBrAfter) { caretAfterBr(); }
+      /* le <br> fraîchement posé est collé au curseur : devant au milieu du
+         texte, derrière quand Chromium l'a glissé en fin de bloc ; si un <br>
+         suivait déjà le curseur, le frais est celui de devant */
+      var before = nodeBeforeCaret(sel);
+      var after = nodeAfterCaret(sel);
+      br = isBr(next0) ? before : (isBr(after) ? after : (isBr(before) ? before : null));
+      if (!br) { return; }
+    } else {
+      var r = sel.getRangeAt(0);
+      if (!r.collapsed) { r.deleteContents(); }
+      br = document.createElement('br');
+      r.insertNode(br);
+      if (br.nextSibling && br.nextSibling.nodeType === 3 && !br.nextSibling.length) {
+        br.parentNode.removeChild(br.nextSibling);   /* scision vide laissee par insertNode */
+      }
+    }
+    if (!isBlockEndBr(br)) {
+      setCaretAfter(br);
       return;
     }
+    /* fin de bloc : Blink rendrait ce <br> invisible (il devient son marqueur
+       de fin) et la frappe suivante remonterait sur la ligne précédente ; on
+       pose un second <br> balisé data-ed-ph et on glisse le curseur entre les
+       deux, comme le fait le Shift+Entrée natif du navigateur */
+    var ph = document.createElement('br');
+    ph.setAttribute('data-ed-ph', '1');
+    br.parentNode.insertBefore(ph, br.nextSibling);
+    setCaretAfter(br);
+  }
+  function isBr(n) {
+    return !!(n && n.nodeType === 1 && n.tagName === 'BR');
+  }
+  function nodeAfterCaret(sel) {
+    var n = sel.anchorNode;
+    if (!n) { return null; }
+    return n.nodeType === 3
+      ? (sel.anchorOffset === n.length ? n.nextSibling : null)
+      : (n.childNodes[sel.anchorOffset] || null);
+  }
+  function nodeBeforeCaret(sel) {
+    var n = sel.anchorNode;
+    if (!n) { return null; }
+    return n.nodeType === 3
+      ? (sel.anchorOffset === 0 ? n.previousSibling : null)
+      : (n.childNodes[sel.anchorOffset - 1] || null);
+  }
+  /* le <br> est-il le dernier contenu d'un bloc (paragraphe, zone) ? on
+     remonte les parents en ligne jusqu'au premier vrai bloc */
+  function isBlockEndBr(br) {
+    var e = br;
+    while (e && e.nodeType === 1) {
+      if (isBlockish(e)) {
+        var last = e;
+        while (last.lastChild) { last = last.lastChild; }
+        return last === br;
+      }
+      e = e.parentNode;
+    }
+    return false;
+  }
+  /* un vrai bloc ? le style calculé dit ; sinon (moteur sans feuille de
+     style par défaut, jsdom) on se fie à la balise */
+  function isBlockish(e) {
+    var disp = '';
+    try { disp = window.getComputedStyle(e).display; } catch (err) { disp = ''; }
+    if (disp) {
+      return disp !== 'inline' && disp !== 'inline-block' &&
+        disp !== 'inline-flex' && disp !== 'contents';
+    }
+    return /^(p|div|h[1-6]|ul|ol|li|blockquote|section|article|header|footer|main|aside|figure|figcaption|pre|table|thead|tbody|tr|td|th|dl|dt|dd|form|fieldset|address|details|summary)$/i.test(e.tagName || '');
+  }  function setCaretAfter(br) {
     var sel = window.getSelection();
     if (!sel || !sel.rangeCount) { return; }
     var r = sel.getRangeAt(0);
-    if (!r.collapsed) { r.deleteContents(); }
-    var br = document.createElement('br');
-    r.insertNode(br);
     r.setStartAfter(br);
     r.collapse(true);
     sel.removeAllRanges();
     sel.addRange(r);
   }
-  /* Chromium laisse parfois le curseur AVANT le <br> qu'il vient de poser
-     en fin de bloc : la frappe suivante remonterait sur la ligne précédente ;
-     on recolle le curseur juste après ce <br> fraîchement posé */
-  function caretAfterBr() {
-    var sel = window.getSelection();
-    if (!sel || !sel.rangeCount) { return; }
-    var r = sel.getRangeAt(0);
-    var n = r.startContainer;
-    var o = r.startOffset;
-    var ap = n.nodeType === 3 ? (o === n.length ? n.nextSibling : null) : (n.childNodes[o] || null);
-    if (!ap || ap.nodeType !== 1 || ap.tagName !== 'BR') { return; }
-    r.setStartAfter(ap);
-    r.collapse(true);
-    sel.removeAllRanges();
-    sel.addRange(r);
-  }  function onKeydown(e) {
+  /* à la sortie d'une zone, le <br> fictif balisé posé en fin de bloc est
+     retiré : le document n'exporte que de vrais retours à la ligne */
+  document.addEventListener('focusout', function (e) {
+    var z = e.target && e.target.closest && e.target.closest('.ed-zone');
+    if (!z) { return; }
+    var phs = z.querySelectorAll('br[data-ed-ph]');
+    var removed = false;
+    Array.prototype.forEach.call(phs, function (ph) {
+      if (isBlockEndBr(ph) && ph.parentNode) {
+        ph.parentNode.removeChild(ph);
+        removed = true;
+      }
+    });
+    if (removed) { notify('input'); }
+  });
+  function onKeydown(e) {
     /* Échap ferme d'abord le menu contextuel (tous modes) */
     if (ctxMenu && e.key === 'Escape') {
       e.preventDefault();
