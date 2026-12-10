@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.47';
+  var VERSION = '1.48';
 
   /* résolu relativement au script (pas à la page) : fiable quel que soit le dossier */
   var INJECT_URL = new URL('inject.js',
@@ -890,6 +890,10 @@
         var style = doc.createElement('style');
         style.setAttribute('data-ed-injected', '1');
         style.textContent =
+          /* apercu seulement (media screen) : les pages se detachent les
+             unes des autres ; l'impression et l'export gardent les marges
+             reelles du document */
+          '@media screen{.page{margin:0 auto 14px auto!important;box-shadow:0 2px 12px rgba(0,0,0,.18)!important}}' +
           '.ed-zone{outline:1px dashed rgba(13,110,253,.35);outline-offset:2px;border-radius:1px}' +
           '.ed-zone:hover{outline-color:rgba(13,110,253,.65)}' +
           '.ed-zone:focus{outline:2px solid #0d6efd;outline-offset:2px}' +
@@ -1118,6 +1122,20 @@
       state.formatKnown = true;
       el.frame.style.width = state.pageW + 'px';
       el.frame.style.minHeight = state.pageH + 'px';
+      /* documents mixtes : une page paysage deborde du cadre portrait,
+         le cadre epouse la page la plus large rendue */
+      var maxW = 0;
+      try {
+        var cands = el.frame.contentDocument.querySelectorAll(
+          '[class*="page" i],[class*="slide" i],[class*="canvas" i],[class*="sheet" i]');
+        var ci;
+        for (ci = 0; ci < cands.length; ci++) {
+          if (cands[ci].hasAttribute('data-ed-injected')) { continue; }
+          var cw = cands[ci].getBoundingClientRect().width;
+          if (cw > 200 && cw > maxW) { maxW = cw; }
+        }
+      } catch (e) { /* mesurage indisponible : largeur declaree */ }
+      if (maxW > state.pageW) { el.frame.style.width = Math.ceil(maxW) + 'px'; }
       /* pages empilées : cadre transparent, le fond du site apparaît
          entre les pages au lieu du fond du document */
       el.frame.style.background = (ld.paged && ld.paged()) ? 'transparent' : '';
