@@ -196,12 +196,13 @@ function charge() {
 
 /* 9. le numéro de version figure dans les noms de fichiers et l interface */
 {
-  assert.ok(appSrc.includes("var VERSION = '1.48';"), 'version 1.48 dans app.js');
+  assert.ok(appSrc.includes("var VERSION = '1.49';"), 'version 1.49 dans app.js');
+  assert.ok(appSrc.includes("t('commit-note'), authorName()"), 'commit signe par le champ auteur');
   assert.ok(appSrc.includes("-v' + CanvasXML.versionOf(state.hist)"), 'suffixe -vN dans les noms de fichiers');
   assert.ok(appSrc.includes('CanvasXML.commitNum(c)'), 'numéro affiché dans l historique');
   assert.ok(injectSrc.includes('function baseline()'), 'api baseline de l iframe');
   assert.ok(appSrc.includes('ld.baseline()'), 'etat modifie reinitialise au save');
-  assert.equal(idxSrc.split('?v=1.48').length - 1, 3, 'cache-busting 1.48 partout');
+  assert.equal(idxSrc.split('?v=1.49').length - 1, 3, 'cache-busting 1.49 partout');
 }
 
 /* 10. delta binaire : primitives diff/apply */

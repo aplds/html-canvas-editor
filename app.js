@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.48';
+  var VERSION = '1.49';
 
   /* résolu relativement au script (pas à la page) : fiable quel que soit le dossier */
   var INJECT_URL = new URL('inject.js',
@@ -1318,7 +1318,7 @@
     var out = ld ? ld.serialize() : (state.savedHtml || state.fileHtml);
     if (!out) { toast(t('nothing'), 'err'); return; }
     state.hist.meta.name = state.nom || state.hist.meta.name;
-    var c = CanvasXML.commit(state.hist, out, t('commit-note'), 'user');
+    var c = CanvasXML.commit(state.hist, out, t('commit-note'), authorName());
     state.savedHtml = out;
     state.dirty = false;
     el.saveDot.hidden = true;
