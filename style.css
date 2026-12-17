@@ -578,6 +578,11 @@ body.ed-dark .ed-cmt-llm { background: #232642; border-color: #39406b; }
   font-size: 13px; line-height: 1; padding: 0 2px; margin-left: 4px;
 }
 .ed-cmt-del:hover { color: var(--warning); }
+.ed-cmt-rsp {
+  border: 0; background: none; color: var(--muted); cursor: pointer;
+  font-size: 11px; line-height: 1; padding: 0 4px; margin-left: 6px;
+}
+.ed-cmt-rsp:hover { color: var(--accent); text-decoration: underline; }
 .ed-cmt-closed .ed-cmt-main { opacity: .62; }
 .ed-cmt-empty {
   position: absolute; top: 44px; right: 320px; width: 292px;

@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.52';
+  var VERSION = '1.53';
 
   /* résolu relativement au script (pas à la page) : fiable quel que soit le dossier */
   var INJECT_URL = new URL('inject.js',
@@ -61,6 +61,7 @@
       'cmt-reopen': 'Rouvrir',
       'cmt-del': 'Supprimer',
       'cmt-del-reply-t': 'Supprimer la réponse',
+      'cmt-reply-t': 'Répondre à ce message',
       'comments-show-t': 'Afficher les commentaires',
       'cmt-cancel': 'Annuler',
       'cmt-closed': 'Clos',
@@ -268,6 +269,7 @@
       'cmt-reopen': 'Reopen',
       'cmt-del': 'Delete',
       'cmt-del-reply-t': 'Delete reply',
+      'cmt-reply-t': 'Reply to this message',
       'comments-show-t': 'Show comments',
       'cmt-cancel': 'Cancel',
       'cmt-closed': 'Resolved',
@@ -572,14 +574,40 @@
   function docComments() { return (state.hist && state.hist.comments) || []; }
   function nextCommentId() {
     var max = 0;
+    var collectIds = function (list, out) {
+      (list || []).forEach(function (r) {
+        out.push(r.id);
+        collectIds(r.replies, out);
+      });
+    };
     docComments().forEach(function (c) {
-      var ids = [c.id].concat((c.replies || []).map(function (r) { return r.id; }));
+      var ids = [c.id];
+      collectIds(c.replies, ids);
       ids.forEach(function (i) {
         var m = /^k(\d+)$/.exec(i || '');
         if (m) { max = Math.max(max, parseInt(m[1], 10)); }
       });
     });
     return 'k' + (max + 1);
+  }
+  /* recherche recursive : une reponse peut vivre a n'importe quelle profondeur */
+  function findReply(list, id) {
+    var found = null;
+    (list || []).forEach(function (r) {
+      if (!found && r.id === id) { found = r; }
+      if (!found) { found = findReply(r.replies, id); }
+    });
+    return found;
+  }
+  function findCommentNode(id) {
+    var out = null;
+    docComments().forEach(function (c) {
+      if (out) { return; }
+      if (c.id === id) { out = { root: c, node: c }; return; }
+      var n = findReply(c.replies, id);
+      if (n) { out = { root: c, node: n }; }
+    });
+    return out;
   }
   function anchorExists(id) {
     try {
@@ -677,8 +705,8 @@
       setTimeout(function () { n.classList.remove('ed-cmt-flash'); }, 1600);
     }, 80);
   }
-  function openComposer(mode, id) {
-    state.composer = { mode: mode, id: id || '', text: '' };
+  function openComposer(mode, id, target) {
+    state.composer = { mode: mode, id: id || '', target: target || id || '', text: '' };
     state.commentsOpen = true;
     if (mode !== 'new') { state.composerTop = null; }
     renderComments();
@@ -716,8 +744,14 @@
           });
         }
       } else {
-        cm.replies = cm.replies || [];
-        cm.replies.push({
+        /* la reponse s'attache au noeud vise : racine ou reponse profonde */
+        var host = cm;
+        if (c.target && c.target !== c.id) {
+          var fn = findCommentNode(c.target);
+          if (fn && fn.root === cm) { host = fn.node; }
+        }
+        host.replies = host.replies || [];
+        host.replies.push({
           id: nextCommentId(), author: authorName(), role: 'human',
           created: new Date().toISOString(), text: val
         });
@@ -746,11 +780,20 @@
   }
   function deleteReply(id, rid) {
     var cm = docComments().filter(function (x) { return x.id === id; })[0];
-    if (cm && cm.replies) {
-      cm.replies = cm.replies.filter(function (r) { return r.id !== rid; });
+    if (cm) {
+      var strip = function (list) {
+        if (!list) { return false; }
+        for (var i = 0; i < list.length; i++) {
+          if (list[i].id === rid) { list.splice(i, 1); return true; }
+          if (strip(list[i].replies)) { return true; }
+        }
+        return false;
+      };
+      strip(cm.replies);
     }
     afterCommentsChange();
   }
+
   function onAnchored(d) {
     var p = state.pendingComment;
     state.pendingComment = null;
@@ -786,7 +829,8 @@
       ai.className = 'ed-cmt-ai';
       ai.textContent = t('cmt-ai');
       h.appendChild(ai);
-    } else if (!isReply) {
+    } else {
+      /* l'auteur est affiche sur chaque message du fil, reponses comprises */
       var au = document.createElement('span');
       au.className = 'ed-cmt-author';
       au.textContent = c.author || '';
@@ -832,6 +876,44 @@
     box.appendChild(acts);
     return box;
   }
+  /* une reponse : auteur affiche, repondable en cascade, suppression
+     qui emmene ses descendantes ; le retrait s'accumule avec la profondeur */
+  function replyNode(rootId, r, depth) {
+    var sub = document.createElement('div');
+    sub.className = 'ed-cmt-sub' + ((r.role || 'human') === 'llm' ? ' ed-cmt-llm' : '');
+    sub.setAttribute('data-reply', r.id);
+    sub.style.marginLeft = (18 + Math.min(depth - 1, 4) * 14) + 'px';
+    var head = headNode(r, true);
+    var rb = document.createElement('button');
+    rb.type = 'button';
+    rb.className = 'ed-cmt-rsp';
+    rb.textContent = t('cmt-reply');
+    rb.title = t('cmt-reply-t');
+    rb.addEventListener('click', function () { openComposer('reply', rootId, r.id); });
+    head.appendChild(rb);
+    var del = document.createElement('button');
+    del.type = 'button';
+    del.className = 'ed-cmt-del';
+    del.title = t('cmt-del-reply-t');
+    del.textContent = String.fromCharCode(215);     /* x */
+    del.addEventListener('click', function () { deleteReply(rootId, r.id); });
+    head.appendChild(del);
+    sub.appendChild(head);
+    var rt = document.createElement('div');
+    rt.className = 'ed-cmt-text';
+    rt.textContent = r.text || '';
+    sub.appendChild(rt);
+    var comp = state.composer;
+    if (comp && comp.mode === 'reply' && comp.target === r.id) {
+      sub.appendChild(composerNode(comp));
+    }
+    (r.replies || []).forEach(function (rr) {
+      sub.appendChild(replyNode(rootId, rr, depth + 1));
+    });
+    return sub;
+  }
+
+
   /* un fil = une boîte flottante : boîte principale ancrée au passage,
      sous-boîtes empilées dessous pour chaque réponse */
   function threadNode(c) {
@@ -852,20 +934,7 @@
     main.appendChild(tx);
     card.appendChild(main);
     (c.replies || []).forEach(function (r) {
-      var sub = document.createElement('div');
-      sub.className = 'ed-cmt-sub' + ((r.role || 'human') === 'llm' ? ' ed-cmt-llm' : '');
-      sub.appendChild(headNode(r, true));
-      var del = document.createElement('button');
-      del.className = 'ed-cmt-del';
-      del.title = t('cmt-del-reply-t');
-      del.textContent = String.fromCharCode(215);     /* × */
-      del.addEventListener('click', function () { deleteReply(c.id, r.id); });
-      sub.appendChild(del);
-      var rt = document.createElement('div');
-      rt.className = 'ed-cmt-text';
-      rt.textContent = r.text || '';
-      sub.appendChild(rt);
-      card.appendChild(sub);
+      card.appendChild(replyNode(c.id, r, 1));
     });
     if (!anchorExists(c.id)) {
       var note = document.createElement('div');
@@ -874,7 +943,7 @@
       card.appendChild(note);
     }
     var comp = state.composer;
-    if (comp && (comp.mode === 'reply' || comp.mode === 'close') && comp.id === c.id) {
+    if (comp && (comp.mode === 'reply' || comp.mode === 'close') && comp.id === c.id && comp.target === c.id) {
       card.appendChild(composerNode(comp));
     } else {
       var acts = document.createElement('div');

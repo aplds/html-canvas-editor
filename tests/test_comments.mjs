@@ -189,15 +189,39 @@ function poseAncre(w, id) {
   w.LD.advanced.setEnabled(false);
 }
 
-/* 9. cohérence des sources : version, auteur, panneau, suite de tests */
+/* 9. reponses imbriquees : round-trip xml */
 {
-  assert.ok(appSrc.includes("var VERSION = '1.52';"), 'version 1.52 dans app.js');
+  const w = chargeXml(), X = w.CanvasXML;
+  const m = X.makeModel('Doc', '<!DOCTYPE html><html><body><p>Bonjour <span data-ed-c="k1">le monde</span></p></body></html>');
+  m.comments.push({
+    id: 'k1', author: 'Tintin', role: 'human', created: '2026-12-17', closed: false,
+    text: 'racine', replies: [
+      { id: 'k2', author: 'Haddock', role: 'human', created: '2026-12-17', text: 'niveau 1', replies: [
+        { id: 'k3', author: 'Milou', role: 'human', created: '2026-12-17', text: 'niveau 2', replies: [] }
+      ] }
+    ]
+  });
+  const xml = X.serialize(m);
+  assert.ok(xml.indexOf('<reply id="k2"') >= 0, 'reply niveau 1 ecrit');
+  assert.ok(xml.indexOf('<reply id="k3"') > xml.indexOf('<reply id="k2"'), 'k3 imbrique sous k2');
+  assert.ok(xml.includes('        <reply id="k3"'), 'sous-reply indente plus profond');
+  const m2 = X.parse(xml, w);
+  const r1 = m2.comments[0].replies[0];
+  assert.equal(r1.id, 'k2', 'reponse niveau 1 relue');
+  assert.equal(r1.replies.length, 1, 'reponse imbriquee conservee');
+  assert.equal(r1.replies[0].id, 'k3', 'reponse niveau 2 relue');
+  assert.equal(r1.replies[0].author, 'Milou', 'auteur de la reponse profonde conserve');
+}
+
+/* 10. cohérence des sources : version, auteur, panneau, suite de tests */
+{
+  assert.ok(appSrc.includes("var VERSION = '1.53';"), 'version 1.53 dans app.js');
   assert.ok(appSrc.includes('Capitaine Haddock'), 'personnages de Tintin présents');
   assert.ok(!appSrc.includes('commentsMargin'), 'la colonne remplace la marge');
   assert.ok(appSrc.includes("selComment: t('sel-comment')"), 'i18n du bouton Commenter');
   assert.ok(idxSrc.includes('id="ed-author"'), 'champ auteur dans le header');
   assert.ok(idxSrc.includes('id="ed-comments"'), 'panneau commentaires dans la scène');
-  assert.ok(idxSrc.includes('style.css?v=1.52'), 'cache-busting 1.52');
+  assert.ok(idxSrc.includes('style.css?v=1.53'), 'cache-busting 1.53');
   assert.ok(cssSrc.includes('.ed-cmt-llm'), 'teinte des commentaires llm');
   assert.ok(cssSrc.includes('#ed-author-wrap'), 'style du champ auteur');
   assert.ok(pkgSrc.includes('tests/test_comments.mjs'), 'suite : test_comments branché');
@@ -205,6 +229,12 @@ assert.ok(appSrc.includes('cmt-reopen'), 'libellé rouvrir présent');
 assert.ok(appSrc.includes("c.mode !== 'close'"), 'clôture sans réponse permise');
 assert.ok(appSrc.includes('reopenComment'), 'rouverture dun fil');
 assert.ok(appSrc.includes('deleteComment'), 'suppression dun fil');
+assert.ok(appSrc.includes('function replyNode('), 'reponses rendues recursivement');
+assert.ok(appSrc.includes('function findReply('), 'recherche recursive des reponses');
+assert.ok(appSrc.includes('comp.target === r.id'), 'composer imbrique sous la reponse ciblee');
+assert.ok(xmlSrc.includes('function readReply('), 'lecture recursive des replies dans xml.js');
+assert.ok(xmlSrc.includes('pushReplies'), 'ecriture recursive des replies dans xml.js');
+assert.ok(cssSrc.includes('.ed-cmt-rsp'), 'bouton repondre sur chaque reponse');
 assert.ok(cssSrc.includes('.ed-cmt-card'), 'boîte flottante stylée');
 assert.ok(cssSrc.includes('.ed-cmt-sub'), 'sous-boîtes empilées stylées');
 assert.ok(cssSrc.includes('width: 320px'), 'colonne dediee de 320 px a droite');
@@ -214,4 +244,4 @@ assert.ok(!appSrc.includes('commentsCount'), 'references au compteur purgees');
 assert.ok(!appSrc.includes('Math.max(44'), 'les boites ne sont plus rabattues en haut de colonne');
 }
 
-console.log('OK — 9 groupes de tests commentaires passés.');
+console.log('OK — 10 groupes de tests commentaires passés.');

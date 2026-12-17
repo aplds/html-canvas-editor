@@ -374,6 +374,26 @@ var CanvasXML = (function () {
       });
     });
 
+    /* reponses imbriquees : chaque reply peut porter ses propres replies */
+    function readReply(r) {
+      var rep = {
+        id: r.getAttribute('id') || '',
+        author: r.getAttribute('author') || '',
+        role: r.getAttribute('role') || 'human',
+        created: r.getAttribute('created') || '',
+        closing: r.getAttribute('closing') === 'true' || r.getAttribute('closing') === '1',
+        text: txt(r),
+        replies: []
+      };
+      childrenBy(r, 'reply').forEach(function (rr) { rep.replies.push(readReply(rr)); });
+      return rep;
+    }
+    function readReplies(c) {
+      var out = [];
+      childrenBy(c, 'reply').forEach(function (r) { out.push(readReply(r)); });
+      return out;
+    }
+
     /* commentaires : fils de discussion ancrés dans le corps (facultatif) */
     var cmtsEl = childrenBy(root, 'comments')[0];
     if (cmtsEl) {
@@ -387,16 +407,7 @@ var CanvasXML = (function () {
           text: txt(childrenBy(c, 'text')[0]),
           replies: []
         };
-        childrenBy(c, 'reply').forEach(function (r) {
-          cm.replies.push({
-            id: r.getAttribute('id') || '',
-            author: r.getAttribute('author') || '',
-            role: r.getAttribute('role') || 'human',
-            created: r.getAttribute('created') || '',
-            closing: r.getAttribute('closing') === 'true' || r.getAttribute('closing') === '1',
-            text: txt(r)
-          });
-        });
+        cm.replies = readReplies(c);
         model.comments.push(cm);
       });
     }
@@ -476,14 +487,25 @@ var CanvasXML = (function () {
           ' created="' + escAttr(c.created || '') + '"' +
           ' closed="' + (c.closed ? 'true' : 'false') + '">');
         L.push('      <text>' + cdata(c.text) + '</text>');
-        (c.replies || []).forEach(function (r) {
-          L.push('      <reply id="' + escAttr(r.id) + '"' +
-            (r.author ? ' author="' + escAttr(r.author) + '"' : '') +
-            ' role="' + escAttr(r.role || 'human') + '"' +
-            ' created="' + escAttr(r.created || '') + '"' +
-            (r.closing ? ' closing="true"' : '') +
-            '>' + cdata(r.text) + '</reply>');
-        });
+        var pushReplies = function (list, ind) {
+          (list || []).forEach(function (r) {
+            var head = ind + '<reply id="' + escAttr(r.id) + '"' +
+              (r.author ? ' author="' + escAttr(r.author) + '"' : '') +
+              ' role="' + escAttr(r.role || 'human') + '"' +
+              ' created="' + escAttr(r.created || '') + '"' +
+              (r.closing ? ' closing="true"' : '') + '>';
+            var kids = r.replies || [];
+            if (!kids.length) {
+              L.push(head + cdata(r.text) + '</reply>');
+              return;
+            }
+            L.push(head + cdata(r.text));
+            pushReplies(kids, ind + '  ');
+            L.push(ind + '</reply>');
+          });
+        };
+        pushReplies(c.replies, '      ');
+
         L.push('    </comment>');
       });
       L.push('  </comments>');
