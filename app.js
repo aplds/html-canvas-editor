@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.51';
+  var VERSION = '1.52';
 
   /* résolu relativement au script (pas à la page) : fiable quel que soit le dossier */
   var INJECT_URL = new URL('inject.js',
@@ -166,6 +166,17 @@
       'cmp-add': 'page ajout\u00E9e',
       'cmp-del': 'page supprim\u00E9e',
       'cmp-absent': '(absente de cette version)',
+      'merge': 'Fusionner',
+      'merge-pick': 'Fusion : cliquez la version de base puis la version dont reprendre les pages',
+      'merge-to': 'Fusionner vers :',
+      'merge-new': '+ nouvelle branche',
+      'merge-new-ph': 'nom de la nouvelle branche',
+      'merge-go': 'Fusionner',
+      'merge-take': 'Reprendre cette page',
+      'merge-add': 'Ajouter cette page',
+      'merge-del': 'Supprimer cette page',
+      'merge-done': 'Fusion enregistrée sur',
+      'merge-err': 'Fusion impossible (document sans pages structurées ?).',
       'fork-prompt': 'Nom de la nouvelle branche ?',
       'branch-invalid': 'Nom de branche invalide ou d\u00E9j\u00E0 pris.',
       'confirm-restore': 'Restaurer cette version ? Les retouches non enregistr\u00E9es seront perdues.',
@@ -362,6 +373,17 @@
       'cmp-add': 'page added',
       'cmp-del': 'page removed',
       'cmp-absent': '(not in this version)',
+      'merge': 'Merge',
+      'merge-pick': 'Merge: click the base version, then the version to take pages from',
+      'merge-to': 'Merge into:',
+      'merge-new': '+ new branch',
+      'merge-new-ph': 'new branch name',
+      'merge-go': 'Merge',
+      'merge-take': 'Take this page',
+      'merge-add': 'Add this page',
+      'merge-del': 'Remove this page',
+      'merge-done': 'Merge saved on',
+      'merge-err': 'Merge failed (document without structured pages?).',
       'fork-prompt': 'Name of the new branch?',
       'branch-invalid': 'Invalid or already taken branch name.',
       'confirm-restore': 'Restore this version? Unsaved edits will be lost.',
@@ -486,6 +508,8 @@
     libOpen: true, treeOpen: true,   /* panneaux latéraux dépliés */
     hist: null,                  /* mod\u00E8le CanvasXML : versions, branches, assets */
     histView: '',                /* branche affich\u00E9e dans la modale Historique */
+    fusionChecks: {},         /* fusion : pages cochees pour reprise (index -> booleen) */
+    fusionBase: '', fusionSrc: '',  /* fusion : commits de base et source */
     author: '',                  /* auteur affiché sur les nouveaux commentaires */
     commentsOpen: false,         /* panneau des commentaires déplié */
     composer: null,              /* saisie en cours : { mode: new|reply|close, id, text } */
@@ -2235,10 +2259,14 @@
     if (ta > tb) { var tmp = ca; ca = cb; cb = tmp; }
     el.cmpA.textContent = 'v' + CanvasXML.commitNum(ca) + ' \u00B7 ' + (ca.note || ca.id);
     el.cmpB.textContent = 'v' + CanvasXML.commitNum(cb) + ' \u00B7 ' + (cb.note || cb.id);
+    if (state.cmpMode === 'merge') {
+      state.fusionBase = ca.id; state.fusionSrc = cb.id; state.fusionChecks = {};
+    }
     var pA = pagesOf(ca.body), pB = pagesOf(cb.body);
     el.cmpViews.textContent = '';
     el.cmpSummary.textContent = '';
     el.cmp.hidden = false;
+    el.cmpMerge.hidden = (state.cmpMode !== 'merge');
     el.histCard.classList.add('ed-comparing');
     el.hist.classList.add('ed-full');
     var paneW = Math.max(260, Math.floor(((el.cmpViews.clientWidth || 940) - 30) / 2));
@@ -2262,6 +2290,7 @@
       }
     }
     el.cmpSummary.textContent = sumParts.join(' \u00B7 ');
+    if (state.cmpMode === 'merge') { fillMergeBranches(); }
     var fixes = [];
     pairs.forEach(function (pr) {
       var marks = diffMarks(pA, pB, pr);
@@ -2272,6 +2301,18 @@
       head.textContent = t('cmp-page') + ' ' + (pr.i + 1) +
         (pr.ea ? '' : ' \u00B7 ' + t('cmp-add')) +
         (pr.eb ? '' : ' \u00B7 ' + t('cmp-del'));
+      if (state.cmpMode === 'merge') {
+        state.fusionChecks[pr.i] = true;
+        var cbx = document.createElement('input');
+        cbx.type = 'checkbox';
+        cbx.checked = true;
+        cbx.addEventListener('change', function () { state.fusionChecks[pr.i] = cbx.checked; });
+        var lb = document.createElement('label');
+        lb.appendChild(cbx);
+        lb.appendChild(document.createTextNode(' ' + t(pr.ea && pr.eb ? 'merge-take' : (pr.eb ? 'merge-add' : 'merge-del'))));
+        head.classList.add('ed-merge-head');
+        head.appendChild(lb);
+      }
       card.appendChild(head);
       var panes = document.createElement('div');
       panes.className = 'ed-cmp-panes';
@@ -2305,12 +2346,111 @@
   }
   function exitCompare() {
     el.cmp.hidden = true;
+    el.cmpMerge.hidden = true;
+    state.fusionChecks = {}; state.fusionBase = ''; state.fusionSrc = '';
     el.histCard.classList.remove('ed-comparing');
     el.hist.classList.remove('ed-full');
     state.cmpMode = false;
     state.cmpA = null;
     renderHist();
   }
+
+  /* ---------- fusion : reprise selective de pages vers une branche ---------- */
+
+  /* menu des branches cibles : branches existantes + creation */
+  function fillMergeBranches() {
+    var sel = el.mergeBranch;
+    sel.textContent = '';
+    (state.hist.branches || []).forEach(function (b) {
+      var o = document.createElement('option');
+      o.value = b.name;
+      o.textContent = b.name;
+      sel.appendChild(o);
+    });
+    var on = document.createElement('option');
+    on.value = '__new__';
+    on.textContent = t('merge-new');
+    sel.appendChild(on);
+    sel.value = state.hist.current;
+    el.mergeNew.hidden = true;
+    el.mergeNew.value = '';
+  }
+
+  function hasBranch(m, nm) {
+    var r = null;
+    (m.branches || []).forEach(function (b) { if (b.name === nm) { r = b; } });
+    return r;
+  }
+
+  /* corps fusionne : le document de base, avec les pages cochees
+     remplacees, ajoutees ou retirees depuis le document source */
+  function mergedBody(baseBody, srcBody) {
+    var pA = pagesOf(baseBody), pB = pagesOf(srcBody);
+    if (!pA.list.length || !pB.list.length) { return null; }
+    if (pA.list[0] === pA.doc.body || pB.list[0] === pB.doc.body) { return null; }
+    var doc = pA.doc;
+    var n = Math.max(pA.list.length, pB.list.length);
+    var seq = [];
+    for (var i = 0; i < n; i++) {
+      var ea = pA.list[i] || null, eb = pB.list[i] || null;
+      var same = !!(ea && eb && ea.outerHTML === eb.outerHTML);
+      var take = !!state.fusionChecks[i];
+      if (ea && (same || !take)) { ea.__keep = 1; seq.push(ea); continue; }
+      if (eb && take) { seq.push(doc.importNode(eb, true)); }
+    }
+    var first = pA.list[0];
+    var parent = first.parentNode;
+    if (!parent) { return null; }
+    seq.forEach(function (nd) { parent.insertBefore(nd, first); });
+    pA.list.forEach(function (old) {
+      if (old.parentNode && !old.__keep) { old.parentNode.removeChild(old); }
+    });
+    return '<!DOCTYPE html>' + doc.documentElement.outerHTML;
+  }
+
+  /* applique la fusion : le corps resultat est commite sur la branche cible */
+  function applyMerge() {
+    var m = state.hist;
+    if (!m || !state.fusionBase || !state.fusionSrc) { return; }
+    var ca = null, cb = null;
+    (m.commits || []).forEach(function (x) {
+      if (x.id === state.fusionBase) { ca = x; }
+      if (x.id === state.fusionSrc) { cb = x; }
+    });
+    if (!ca || !cb) { toast(t('merge-err'), 'err'); return; }
+    var nTake = 0;
+    Object.keys(state.fusionChecks).forEach(function (k) {
+      if (state.fusionChecks[k]) { nTake++; }
+    });
+    if (!nTake) { toast(t('merge-err'), 'err'); return; }
+    var body = mergedBody(ca.body, cb.body);
+    if (!body) { toast(t('merge-err'), 'err'); return; }
+    var target = el.mergeBranch.value;
+    var nm = target;
+    if (target === '__new__') {
+      nm = String(el.mergeNew.value || '').trim().toLowerCase().replace(/\s+/g, '-');
+      if (!nm || !/^[\w\-]{1,40}$/.test(nm) || hasBranch(m, nm)) { toast(t('branch-invalid'), 'err'); return; }
+      m.branches.push({ name: nm, head: '' });
+    } else if (!hasBranch(m, nm)) {
+      toast(t('merge-err'), 'err'); return;
+    }
+    var note = 'Fusion : ' + nTake + ' page(s) de v' + CanvasXML.commitNum(cb) +
+      ' vers ' + nm + ' (base v' + CanvasXML.commitNum(ca) + ')';
+    var c = CanvasXML.commitOn(m, nm, body, note, authorName());
+    if (!c) { toast(t('merge-err'), 'err'); return; }
+    if (nm === m.current) {
+      m.body = body;
+      state.fileHtml = body;
+      state.savedHtml = body;
+      state.dirty = false;
+      el.saveDot.hidden = true;
+      renderDoc(body);
+    }
+    refreshBranchSel();
+    exitCompare();
+    toast(t('merge-done') + ' « ' + nm + ' »');
+  }
+
 
   /* ---------- comparaison par pages : decoupe, surlignage, rendu ---------- */
 
@@ -2653,6 +2793,9 @@
     el.cmpA = $('ed-cmp-a'); el.cmpB = $('ed-cmp-b');
     el.cmpViews = $('ed-cmp-views'); el.cmpSummary = $('ed-cmp-summary');
     el.cmpBack = $('ed-btn-cmp-back');
+    el.btnMerge = $('ed-btn-merge'); el.cmpMerge = $('ed-cmp-merge');
+    el.mergeBranch = $('ed-merge-branch'); el.mergeNew = $('ed-merge-new');
+    el.btnMergeGo = $('ed-btn-merge-go');
     el.author = $('ed-author');
     el.comments = $('ed-comments'); el.commentsBody = $('ed-comments-body');
     el.btnComments = $('ed-btn-comments');
@@ -2788,12 +2931,22 @@
     el.btnHist.addEventListener('click', openHist);
     attachPlanPan(el.histVersions);
     el.btnCompare.addEventListener('click', function () {
-      state.cmpMode = !state.cmpMode;
+      state.cmpMode = (state.cmpMode === true) ? false : true;
       state.cmpA = null;
       renderHist();
       if (state.cmpMode) { toast(t('compare-pick')); }
     });
     el.cmpBack.addEventListener('click', exitCompare);
+    el.btnMerge.addEventListener('click', function () {
+      state.cmpMode = (state.cmpMode === 'merge') ? false : 'merge';
+      state.cmpA = null;
+      renderHist();
+      if (state.cmpMode === 'merge') { toast(t('merge-pick')); }
+    });
+    el.btnMergeGo.addEventListener('click', applyMerge);
+    el.mergeBranch.addEventListener('change', function () {
+      el.mergeNew.hidden = (el.mergeBranch.value !== '__new__');
+    });
     $('ed-btn-hist-close').addEventListener('click', closeHist);
     el.hist.addEventListener('click', function (e) {
       if (e.target === el.hist) { closeHist(); }

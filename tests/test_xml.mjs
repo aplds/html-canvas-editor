@@ -196,7 +196,7 @@ function charge() {
 
 /* 9. le numéro de version figure dans les noms de fichiers et l interface */
 {
-  assert.ok(appSrc.includes("var VERSION = '1.51';"), 'version 1.51 dans app.js');
+  assert.ok(appSrc.includes("var VERSION = '1.52';"), 'version 1.52 dans app.js');
   assert.ok(appSrc.includes("t('commit-note'), authorName()"), 'commit signe par le champ auteur');
   assert.ok(appSrc.includes('ed-cmp-pair'), 'comparaison par paires de pages');
   assert.ok(appSrc.includes('walkWords'), 'surlignage des mots dans les pages');
@@ -207,7 +207,12 @@ function charge() {
   assert.ok(appSrc.includes('CanvasXML.commitNum(c)'), 'numéro affiché dans l historique');
   assert.ok(injectSrc.includes('function baseline()'), 'api baseline de l iframe');
   assert.ok(appSrc.includes('ld.baseline()'), 'etat modifie reinitialise au save');
-  assert.equal(idxSrc.split('?v=1.51').length - 1, 3, 'cache-busting 1.51 partout');
+  assert.ok(appSrc.includes('function applyMerge('), 'fusion : applyMerge');
+  assert.ok(appSrc.includes('function mergedBody('), 'fusion : mergedBody');
+  assert.ok(xmlSrc.includes('function commitOn('), 'commitOn dans xml.js');
+  assert.ok(idxSrc.includes('id=\"ed-btn-merge\"'), 'bouton Fusionner dans index.html');
+  assert.ok(idxSrc.includes('id=\"ed-cmp-merge\"'), 'barre de fusion dans index.html');
+  assert.equal(idxSrc.split('?v=1.52').length - 1, 3, 'cache-busting 1.52 partout');
 }
 
 /* 10. delta binaire : primitives diff/apply */

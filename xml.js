@@ -583,6 +583,30 @@ var CanvasXML = (function () {
     prune(model, cap);
     return c;
   }
+  /* commit sur une branche donnee, sans toucher a la branche courante :
+     utile pour les fusions vers une autre branche. Renvoie le commit ou null. */
+  function commitOn(model, branchName, body, note, by, cap) {
+    body = body || '';
+    var b = branchOf(model, branchName);
+    if (!b) { return null; }
+    var head = b.head ? commitById(model, b.head) : null;
+    if (head && head.body === body) { return null; }
+    var cid = nextId(model);
+    var c = {
+      id: cid,
+      v: parseInt(cid.slice(1), 10) || 0,
+      parent: b.head || '',
+      time: new Date().toISOString(),
+      by: by || 'user',
+      note: note || '',
+      body: body
+    };
+    model.commits.push(c);
+    b.head = c.id;
+    prune(model, cap);
+    return c;
+  }
+
   /* nouvelle branche à partir d'un commit (fork) ; devient la branche
      courante. Renvoie la branche ou null (nom invalide ou déjà pris). */
   function addBranch(model, name, fromId) {
@@ -635,6 +659,7 @@ var CanvasXML = (function () {
     diff: diffTexts,
     applyDelta: applyDelta,
     addBranch: addBranch,
+    commitOn: commitOn,
     prune: prune
   };
 })();

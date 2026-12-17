@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Canvas Studio</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=1.51">
+<link rel="stylesheet" href="style.css?v=1.52">
 </head>
 <body>
 
@@ -111,6 +111,7 @@
       <div id="ed-hist-head">
         <strong data-i18n="hist-title">Historique</strong>
         <button class="ed-btn" id="ed-btn-compare" data-i18n="compare">Comparer</button>
+        <button class="ed-btn" id="ed-btn-merge" data-i18n="merge">Fusionner</button>
         <button class="ed-btn" id="ed-btn-hist-close" data-i18n-title="hist-close-t" title="Fermer">&times;</button>
       </div>
       <div id="ed-hist-versions"></div>
@@ -122,6 +123,12 @@
         </div>
         <div id="ed-cmp-summary"></div>
         <div id="ed-cmp-views"></div>
+        <div id="ed-cmp-merge" hidden>
+          <label for="ed-merge-branch" data-i18n="merge-to">Fusionner vers :</label>
+          <select id="ed-merge-branch"></select>
+          <input type="text" id="ed-merge-new" hidden data-i18n-ph="merge-new-ph" placeholder="nom de la nouvelle branche">
+          <button class="ed-btn ed-primary" id="ed-btn-merge-go" data-i18n="merge-go">Fusionner</button>
+        </div>
       </div>
     </div>
   </div>
@@ -129,7 +136,7 @@
 <div id="ed-toasts"></div>
 <footer id="ed-status-bar"><span id="ed-status">Pr&ecirc;t.</span></footer>
 
-<script src="xml.js?v=1.51"></script>
-<script src="app.js?v=1.51"></script>
+<script src="xml.js?v=1.52"></script>
+<script src="app.js?v=1.52"></script>
 </body>
 </html>

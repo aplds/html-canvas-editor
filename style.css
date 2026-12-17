@@ -432,6 +432,14 @@ body.ed-dark .ed-trunk-plus { background: transparent; }
 .ed-cmp-empty { border: 1px dashed var(--line-strong); border-radius: 6px; color: var(--muted); display: flex; align-items: center; justify-content: center; min-height: 160px; font-size: 12px; }
 body.ed-dark .ed-cmp-pair { background: var(--stage); }
 body.ed-dark .ed-cmp-frame { background: #fff; }
+/* fusion : case par page modifiee + barre cible */
+.ed-merge-head { display: flex; align-items: center; gap: 8px; }
+.ed-merge-head label { margin-left: auto; font-weight: 400; font-size: 12px; color: var(--muted); display: inline-flex; align-items: center; gap: 5px; cursor: pointer; user-select: none; }
+.ed-merge-head input[type="checkbox"] { accent-color: var(--accent, #2456d6); }
+#ed-cmp-merge { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-top: 1px solid var(--line); flex-wrap: wrap; }
+#ed-cmp-merge[hidden] { display: none !important; }
+#ed-cmp-merge label { font-size: 12px; color: var(--muted); }
+#ed-merge-branch, #ed-merge-new { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; max-width: 190px; }
 #ed-hist .ed-muted { margin: 14px 0; }
 body.ed-dark #ed-hist-card { box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55); }
 
