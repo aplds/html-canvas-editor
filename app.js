@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.50';
+  var VERSION = '1.51';
 
   /* résolu relativement au script (pas à la page) : fiable quel que soit le dossier */
   var INJECT_URL = new URL('inject.js',
@@ -47,6 +47,7 @@
       'sel-highlight': 'Surbrillance',
       'sel-hl-off': 'Retirer la surbrillance',
       'author-t': 'Auteur des commentaires',
+      'branch-sel-t': 'Branche de travail',
       'comments-title': 'Commentaires',
       'comments-fold-t': 'Masquer les commentaires',
       'comments-empty': 'Aucun commentaire pour le moment.',
@@ -242,6 +243,7 @@
       'sel-highlight': 'Highlight',
       'sel-hl-off': 'Remove highlight',
       'author-t': 'Comment author',
+      'branch-sel-t': 'Working branch',
       'comments-title': 'Comments',
       'comments-fold-t': 'Hide comments',
       'comments-empty': 'No comments yet.',
@@ -1216,6 +1218,7 @@
     state.nom = model.meta.name ||
       (fileName || 'document').replace(/\.xml$/i, '').replace(/\.html?$/i, '');
     state.histView = model.current;
+    refreshBranchSel();
     state.commentsOpen = (model.comments || []).length > 0;
     updateHeader();
     renderDoc(model.body);
@@ -2117,11 +2120,11 @@
         if (fo) {
           var pt = trunks[fo.trunk];
           var xP = xOf(fo.trunk), yP = yOf(fo.row);
-          /* le trajet descend le rail d'origine, passe sous les cartes
-             (dans la bande libre entre les lignees) et remonte le rail
-             cible jusqu'au premier noeud : rien ne passe derriere une
-             carte, la fleche reste visible de bout en bout */
-          var yFree = yOf(pt.row0 + Math.max(0, pt.items.length - 1)) + 50;
+          /* le trajet sort juste sous la carte fourche, traverse dans la
+             bande libre entre deux rangees et rejoint le premier noeud du
+             tronc cible : la fourche part visiblement du commit ancien,
+             sans redescendre tout le tronc d'origine */
+          var yFree = yP + (maxCardH / 2) + 14;
           var yT = yOf(tk.row0);
           var fp = document.createElementNS(NS, 'path');
           fp.setAttribute('d', 'M ' + xP + ' ' + yP + ' L ' + xP + ' ' + yFree + ' L ' + x + ' ' + yFree + ' L ' + x + ' ' + yT);
@@ -2518,6 +2521,21 @@
     toast(t('restored'));
     return true;
   }
+  /* menu de branches de la barre principale : bascule rapide */
+  function refreshBranchSel() {
+    var m = state.hist;
+    var sel = el.branchSel;
+    if (!sel || !m || !m.branches) { return; }
+    sel.textContent = '';
+    (m.branches || []).forEach(function (b) {
+      var o = document.createElement('option');
+      o.value = b.name;
+      o.textContent = b.name;
+      sel.appendChild(o);
+    });
+    sel.value = m.current;
+    sel.hidden = (m.branches || []).length < 2;
+  }
   function switchBranch(name, ask) {
     var m = state.hist;
     if (!name || name === m.current) { return false; }
@@ -2532,6 +2550,7 @@
     state.histView = name;
     renderDoc(body);
     if (!el.hist.hidden) { renderHist(); }
+    refreshBranchSel();
     toast(t('switched') + ' \u00AB ' + name + ' \u00BB');
     return true;
   }
@@ -2546,6 +2565,7 @@
     state.histView = nb.name;
     renderDoc(body);
     if (!el.hist.hidden) { renderHist(); }
+    refreshBranchSel();
     toast(t('switched') + ' \u00AB ' + nb.name + ' \u00BB');
     return nb;
   }
@@ -2688,6 +2708,12 @@
       ]);
     });
     $('ed-btn-demo').addEventListener('click', loadDemo);
+    el.branchSel = $('ed-branch-sel');
+    el.branchSel.addEventListener('change', function () {
+      var nm = el.branchSel.value;
+      if (nm && state.hist && nm !== state.hist.current) { switchBranch(nm, true); }
+      el.branchSel.blur();
+    });
     $('ed-file').addEventListener('change', function (e) { depositFile(e.target.files[0]); e.target.value = ''; });
     $('ed-zoom-in').addEventListener('click', function () { setZoom(state.zoom + 0.1, true); });
     $('ed-zoom-out').addEventListener('click', function () { setZoom(state.zoom - 0.1, true); });

@@ -330,6 +330,12 @@ body.ed-dark .ed-toast { color: #14161d; }
 body.ed-dark #ed-empty code { background: var(--hover); }
 /* ---------- historique : versions et branches (modale) ---------- */
 
+#ed-branch-sel {
+  font: inherit; color: var(--ink); background: var(--panel);
+  border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px;
+  max-width: 170px; cursor: pointer;
+}
+#ed-branch-sel[hidden] { display: none; }
 #ed-hist {
   position: fixed; inset: 0; z-index: 60;
   background: rgba(15, 17, 20, 0.45);
