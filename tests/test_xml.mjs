@@ -196,11 +196,14 @@ function charge() {
 
 /* 9. le numéro de version figure dans les noms de fichiers et l interface */
 {
-  assert.ok(appSrc.includes("var VERSION = '1.53';"), 'version 1.53 dans app.js');
+  assert.ok(appSrc.includes("var VERSION = '1.54';"), 'version 1.54 dans app.js');
   assert.ok(appSrc.includes("t('commit-note'), authorName()"), 'commit signe par le champ auteur');
   assert.ok(appSrc.includes('ed-cmp-pair'), 'comparaison par paires de pages');
   assert.ok(appSrc.includes('walkWords'), 'surlignage des mots dans les pages');
-  assert.ok(appSrc.includes('var yFree = yP + (maxCardH / 2) + 14;'), 'fleche de fourche courte, sortie sous la carte fourche');
+  assert.ok(appSrc.includes('xOf(fo.trunk) + R + 16'), 'fourche laterale : depart du bord droit de la carte fourche');
+  assert.ok(appSrc.includes('ed-g-merge'), 'fleches de fusion dans le gitree');
+  assert.ok(xmlSrc.includes('mergeFrom'), 'origine de fusion passee a commitOn');
+  assert.ok(xmlSrc.includes("getAttribute('merge')"), 'attribut merge relu');
   assert.ok(appSrc.includes('refreshBranchSel'), 'menu de branches dans la barre principale');
   assert.ok(idxSrc.includes('ed-cmp-summary'), 'resume de comparaison dans index.html');
   assert.ok(appSrc.includes("-v' + CanvasXML.versionOf(state.hist)"), 'suffixe -vN dans les noms de fichiers');
@@ -212,7 +215,7 @@ function charge() {
   assert.ok(xmlSrc.includes('function commitOn('), 'commitOn dans xml.js');
   assert.ok(idxSrc.includes('id=\"ed-btn-merge\"'), 'bouton Fusionner dans index.html');
   assert.ok(idxSrc.includes('id=\"ed-cmp-merge\"'), 'barre de fusion dans index.html');
-  assert.equal(idxSrc.split('?v=1.53').length - 1, 3, 'cache-busting 1.53 partout');
+  assert.equal(idxSrc.split('?v=1.54').length - 1, 3, 'cache-busting 1.54 partout');
 }
 
 /* 10. delta binaire : primitives diff/apply */
@@ -288,7 +291,7 @@ function charge() {
   assert.ok(cssSrc.includes('.ed-hist-svg'), 'css du svg rails');
   assert.ok(cssSrc.includes('.ed-g-line'), 'css des liaisons');
   assert.ok(appSrc.includes('owner[c.id] = { trunk: trunks.length'), 'index des troncs rempli');
-  assert.ok(appSrc.includes('yFree'), 'trajet de fourche par la bande libre sous les cartes');
+  assert.ok(appSrc.includes('Math.abs(yT - yP) < 2'), 'fourche laterale horizontale, coude seulement si les rangees different');
   assert.ok(appSrc.includes('@media screen{.page{margin:0 auto 14px'), 'espacement ecran entre les pages (apercu seul)');
   assert.ok(appSrc.includes('if (maxW > state.pageW)'), 'cadre qui epouse la page la plus large (documents mixtes)');
   assert.ok(appSrc.includes('ed-node-card'), 'cartes flottantes du plan');
@@ -301,4 +304,19 @@ function charge() {
   assert.ok(idxSrc.includes('ed-hist-compare'), 'section comparaison');
 }
 
-console.log('OK — 13 groupes de tests du format XML passés.');
+/* 14. fusion : l'origine du commit fusion survit au round-trip */
+{
+  const w = charge(), X = w.CanvasXML;
+  const m = X.makeModel('Doc', '<html><body><p>A</p></body></html>');
+  const c1 = X.commit(m, '<html><body><p>A2</p></body></html>', 'base', 'Tintin');
+  X.addBranch(m, 'b1', c1.id);
+  const c2 = X.commit(m, '<html><body><p>B</p></body></html>', 'branche', 'Tintin');
+  m.current = 'main';
+  const c3 = X.commitOn(m, 'main', '<html><body><p>AB</p></body></html>', 'Fusion', 'Tintin', undefined, c2.id);
+  assert.ok(c3 && c3.merge === c2.id, 'origine de fusion enregistree');
+  const m2 = X.parse(X.serialize(m), w);
+  const f = m2.commits.filter(function (x) { return x.id === c3.id; })[0];
+  assert.ok(f && f.merge === c2.id, 'attribut merge relu apres round-trip');
+}
+
+console.log('OK — 14 groupes de tests du format XML passés.');

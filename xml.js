@@ -370,6 +370,7 @@ var CanvasXML = (function () {
         time: c.getAttribute('time') || '',
         by: c.getAttribute('by') || 'user',
         note: c.getAttribute('note') || '',
+        merge: c.getAttribute('merge') || '',
         body: corps
       });
     });
@@ -475,7 +476,9 @@ var CanvasXML = (function () {
       L.push('    <commit id="' + escAttr(c.id) + '" v="' + escAttr(commitNum(c)) + '" parent="' + escAttr(c.parent || '') + '"' +
         (base ? ' base="' + escAttr(base) + '"' : '') +
         ' time="' + escAttr(c.time || '') + '" by="' + escAttr(c.by || 'user') +
-        '" note="' + escAttr(c.note || '') + '">' + cdata(payload) + '</commit>');
+        '" note="' + escAttr(c.note || '') + '"' +
+        (c.merge ? ' merge="' + escAttr(c.merge) + '"' : '') +
+        '>' + cdata(payload) + '</commit>');
     });
     L.push('  </history>');
     if (m.comments && m.comments.length) {
@@ -606,8 +609,9 @@ var CanvasXML = (function () {
     return c;
   }
   /* commit sur une branche donnee, sans toucher a la branche courante :
-     utile pour les fusions vers une autre branche. Renvoie le commit ou null. */
-  function commitOn(model, branchName, body, note, by, cap) {
+     utile pour les fusions vers une autre branche. mergeFrom (facultatif)
+     designe le commit d'origine de la fusion, pour le graphique. */
+  function commitOn(model, branchName, body, note, by, cap, mergeFrom) {
     body = body || '';
     var b = branchOf(model, branchName);
     if (!b) { return null; }
@@ -621,6 +625,7 @@ var CanvasXML = (function () {
       time: new Date().toISOString(),
       by: by || 'user',
       note: note || '',
+      merge: mergeFrom || '',
       body: body
     };
     model.commits.push(c);

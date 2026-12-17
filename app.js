@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.53';
+  var VERSION = '1.54';
 
   /* résolu relativement au script (pas à la page) : fiable quel que soit le dossier */
   var INJECT_URL = new URL('inject.js',
@@ -2211,20 +2211,24 @@
       if (tk.forkFrom) {
         var fo = owner[tk.forkFrom];
         if (fo) {
-          var pt = trunks[fo.trunk];
-          var xP = xOf(fo.trunk), yP = yOf(fo.row);
-          /* le trajet sort juste sous la carte fourche, traverse dans la
-             bande libre entre deux rangees et rejoint le premier noeud du
-             tronc cible : la fourche part visiblement du commit ancien,
-             sans redescendre tout le tronc d'origine */
-          var yFree = yP + (maxCardH / 2) + 14;
-          var yT = yOf(tk.row0);
+          /* ligne laterale : elle part du milieu du bord droit de la carte
+             fourche et file horizontalement jusqu'au tronc vide, pose a la
+             meme rangee que le commit fourche : aucune descente le long
+             du tronc d'origine */
+          var xP = xOf(fo.trunk) + R + 16 + (cards[tk.forkFrom].offsetWidth || 0);
+          var yP = yOf(fo.row);
+          var xT = x - 12, yT = yOf(tk.row0);
           var fp = document.createElementNS(NS, 'path');
-          fp.setAttribute('d', 'M ' + xP + ' ' + yP + ' L ' + xP + ' ' + yFree + ' L ' + x + ' ' + yFree + ' L ' + x + ' ' + yT);
+          if (Math.abs(yT - yP) < 2) {
+            fp.setAttribute('d', 'M ' + xP + ' ' + yP + ' L ' + xT + ' ' + yP);
+          } else {
+            var xm = Math.round((xP + xT) / 2);
+            fp.setAttribute('d', 'M ' + xP + ' ' + yP + ' L ' + xm + ' ' + yP + ' L ' + xm + ' ' + yT + ' L ' + xT + ' ' + yT);
+          }
           fp.setAttribute('class', 'ed-g-fork');
           svg.appendChild(fp);
           var hd = document.createElementNS(NS, 'path');
-          hd.setAttribute('d', 'M ' + x + ' ' + (yT - 1) + ' L ' + (x - 4.5) + ' ' + (yT + 11) + ' L ' + (x + 4.5) + ' ' + (yT + 11) + ' Z');
+          hd.setAttribute('d', 'M ' + (xT + 10) + ' ' + yT + ' L ' + (xT - 2) + ' ' + (yT - 4.5) + ' L ' + (xT - 2) + ' ' + (yT + 4.5) + ' Z');
           hd.setAttribute('class', 'ed-g-forkhead');
           svg.appendChild(hd);
         }
@@ -2248,6 +2252,32 @@
         num.setAttribute('class', 'ed-g-num' + (on ? ' ed-on' : ''));
         num.textContent = String(CanvasXML.commitNum(c));
         svg.appendChild(num);
+      });
+    });
+    /* fleches de fusion : du bord droit de la carte source au bord
+       gauche de la carte fusion, en pointilles */
+    trunks.forEach(function (tk, k) {
+      tk.items.forEach(function (c, j) {
+        if (!c.merge || !owner[c.merge] || !owner[c.id] || !cards[c.merge]) { return; }
+        var o = owner[c.merge], d2 = owner[c.id];
+        var x1 = xOf(o.trunk) + R + 16 + (cards[c.merge].offsetWidth || 0);
+        var y1 = yOf(o.row);
+        var x2 = xOf(d2.trunk) + R + 16 - 10;
+        var y2 = yOf(d2.row);
+        var mg = document.createElementNS(NS, 'path');
+        if (Math.abs(y2 - y1) < 2) {
+          mg.setAttribute('d', 'M ' + x1 + ' ' + y1 + ' L ' + x2 + ' ' + y1);
+        } else {
+          var xm = Math.round((x1 + x2) / 2);
+          mg.setAttribute('d', 'M ' + x1 + ' ' + y1 + ' L ' + xm + ' ' + y1 + ' L ' + xm + ' ' + y2 + ' L ' + x2 + ' ' + y2);
+        }
+        mg.setAttribute('class', 'ed-g-merge');
+        svg.appendChild(mg);
+        var dir = (x2 >= x1) ? 1 : -1;
+        var mh = document.createElementNS(NS, 'path');
+        mh.setAttribute('d', 'M ' + (x2 - dir * 10) + ' ' + y2 + ' L ' + (x2 + dir * 2) + ' ' + (y2 - 4.5) + ' L ' + (x2 + dir * 2) + ' ' + (y2 + 4.5) + ' Z');
+        mh.setAttribute('class', 'ed-g-mergehead');
+        svg.appendChild(mh);
       });
     });
     wrap.insertBefore(svg, wrap.firstChild);
@@ -2505,7 +2535,7 @@
     }
     var note = 'Fusion : ' + nTake + ' page(s) de v' + CanvasXML.commitNum(cb) +
       ' vers ' + nm + ' (base v' + CanvasXML.commitNum(ca) + ')';
-    var c = CanvasXML.commitOn(m, nm, body, note, authorName());
+    var c = CanvasXML.commitOn(m, nm, body, note, authorName(), undefined, cb.id);
     if (!c) { toast(t('merge-err'), 'err'); return; }
     if (nm === m.current) {
       m.body = body;
